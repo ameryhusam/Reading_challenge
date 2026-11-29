@@ -1,0 +1,6 @@
+{
+  "name": "تحدي القراءة",
+  "description": "تطبيق تعليمي تفاعلي لتدريب الأطفال (٨-١٠ سنوات) على القراءة العربية المشكلة والمثنى والشدة والتنوين وسرعة القراءة مع تقييم صوتي ذكي ومكافآت تشجيعية.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

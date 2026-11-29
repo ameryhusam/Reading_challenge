@@ -1,0 +1,1171 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>تحدي القراءة العربية | اللعبة التعليمية التفاعلية</title>
+    <!-- تحميل Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- تحميل خطوط عربية واضحة وعريضة مناسبة للتشكيل -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@700&family=Cairo:wght@600;700;800;900&family=Tajawal:wght@700;800;900&display=swap" rel="stylesheet">
+    <!-- أيقونات FontAwesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <!-- مكتبة المؤثرات الاحتفالية -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+
+    <style>
+        body {
+            font-family: 'Cairo', 'Tajawal', sans-serif;
+            background: linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 50%, #fef3c7 100%);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        /* خط القراءة المشكل العريض والواضح جداً للأطفال */
+        .story-text-font {
+            font-family: 'Cairo', 'Amiri', sans-serif;
+            font-weight: 800;
+            line-height: 2.35;
+            letter-spacing: 0.01em;
+        }
+
+        /* تأثير نبض الميكروفون أثناء الاستماع */
+        @keyframes pulse-ring {
+            0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7); }
+            70% { transform: scale(1.05); box-shadow: 0 0 0 20px rgba(239, 68, 68, 0); }
+            100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+        }
+        .mic-recording {
+            animation: pulse-ring 1.5s infinite;
+        }
+
+        /* تنسيق الكلمات التفاعلية داخل القصة */
+        .word-token {
+            display: inline-block;
+            padding: 2px 8px;
+            margin: 3px 2px;
+            border-radius: 12px;
+            transition: all 0.25s ease;
+            cursor: pointer;
+            border-bottom: 3px solid transparent;
+        }
+        .word-token:hover {
+            background-color: #fef08a;
+            transform: translateY(-2px);
+        }
+        .word-correct {
+            background-color: #dcfce7 !important;
+            color: #15803d !important;
+            border-bottom: 3px solid #22c55e !important;
+        }
+        .word-wrong {
+            background-color: #fee2e2 !important;
+            color: #b91c1c !important;
+            border-bottom: 3px solid #ef4444 !important;
+            animation: shake 0.4s ease-in-out;
+        }
+        .word-active-speak {
+            background-color: #fde047 !important;
+            color: #854d0e !important;
+            transform: scale(1.1);
+            box-shadow: 0 4px 12px rgba(234, 179, 8, 0.4);
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-4px); }
+            75% { transform: translateX(4px); }
+        }
+
+        /* شريط التمرير الجميل */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+            border-radius: 10px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #38bdf8;
+            border-radius: 10px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #0284c7;
+        }
+
+        /* إطار البطاقة القصصية المستوحى من الصور المرفقة */
+        .story-card-frame {
+            background-image: radial-gradient(#e2e8f0 1px, transparent 1px);
+            background-size: 20px 20px;
+        }
+    </style>
+</head>
+<body class="text-slate-800 select-none pb-12">
+
+    <!-- رسالة تنبيه عائمة مخصصة (بديل alert) -->
+    <div id="toast-box" class="fixed top-5 left-1/2 transform -translate-x-1/2 z-50 hidden transition-all duration-300">
+        <div id="toast-content" class="bg-slate-900 text-white px-6 py-3 rounded-2xl shadow-2xl flex items-center gap-3 font-bold text-base md:text-lg border-2 border-amber-400">
+            <i id="toast-icon" class="fas fa-info-circle text-amber-400 text-xl"></i>
+            <span id="toast-text">رسالة التنبيه</span>
+        </div>
+    </div>
+
+    <!-- الشريط العلوي (الهيدر ولوحة النقاط) -->
+    <header class="bg-gradient-to-l from-indigo-600 via-blue-600 to-cyan-500 text-white shadow-xl rounded-b-3xl sticky top-0 z-40">
+        <div class="max-w-7xl mx-auto px-4 py-3 md:py-4 flex flex-wrap items-center justify-between gap-3">
+            <!-- الشعار والعنوان -->
+            <div class="flex items-center gap-3 cursor-pointer" onclick="showLibraryView()">
+                <div class="w-12 h-12 md:w-14 md:h-14 bg-amber-400 text-indigo-900 rounded-2xl flex items-center justify-center text-2xl md:text-3xl shadow-lg transform -rotate-3 border-2 border-white">
+                    <i class="fas fa-book-open-reader"></i>
+                </div>
+                <div>
+                    <h1 class="text-xl md:text-2xl font-black tracking-wide drop-shadow">تَحَدِّي الْقِرَاءَةِ الْعَرَبِيَّةِ</h1>
+                    <p class="text-xs md:text-sm text-cyan-100 font-bold">اقْرَأْ، تَعَلَّمْ، وَاكْسَبِ النُّجُومَ! 🌟</p>
+                </div>
+            </div>
+
+            <!-- لوحة إحصائيات البطل -->
+            <div class="flex items-center gap-2 md:gap-4 bg-white/15 backdrop-blur-md px-3 md:px-5 py-2 rounded-2xl border border-white/25">
+                <div class="flex items-center gap-1.5" title="مجموع النجوم">
+                    <span class="text-xl md:text-2xl">⭐</span>
+                    <div class="leading-tight">
+                        <span class="text-[10px] md:text-xs text-cyan-100 block">النُّجُومُ</span>
+                        <span id="total-stars" class="font-black text-base md:text-lg text-amber-300">0</span>
+                    </div>
+                </div>
+                <div class="h-7 w-[1px] bg-white/30"></div>
+                <div class="flex items-center gap-1.5" title="القصص المكتملة">
+                    <span class="text-xl md:text-2xl">🏆</span>
+                    <div class="leading-tight">
+                        <span class="text-[10px] md:text-xs text-cyan-100 block">الْقِصَصُ</span>
+                        <span id="completed-count" class="font-black text-base md:text-lg text-emerald-300">0 / 20</span>
+                    </div>
+                </div>
+                <button onclick="showLibraryView()" id="nav-home-btn" class="hidden bg-amber-400 hover:bg-amber-300 text-indigo-950 font-extrabold px-3 py-2 rounded-xl text-xs md:text-sm shadow transition flex items-center gap-1.5">
+                    <i class="fas fa-th-large"></i>
+                    <span>الْقِصَصُ</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- الحاوية الرئيسية -->
+    <main class="max-w-7xl mx-auto px-4 pt-6">
+
+        <!-- ========================================================= -->
+        <!-- 1. شاشة مكتبة القصص الـ 20 (الواجهة الرئيسية) -->
+        <!-- ========================================================= -->
+        <section id="library-view" class="space-y-6">
+            <!-- شريط الترحيب والتصفية حسب المستوى -->
+            <div class="bg-white rounded-3xl p-5 md:p-6 shadow-lg border-4 border-sky-200 flex flex-col md:flex-row items-center justify-between gap-4">
+                <div class="text-center md:text-right">
+                    <h2 class="text-2xl md:text-3xl font-black text-indigo-900 mb-1">مَكْتَبَةُ الْقِصَصِ الْمُشَكَّلَةِ (20 قِصَّةً) 📚</h2>
+                    <p class="text-slate-600 font-bold text-sm md:text-base">اخْتَرْ قِصَّةً لِتَبْدَأَ التَّحَدِّي، وَسَيَسْتَمِعُ لَكَ الْمُعَلِّمُ الذَّكِيُّ وَيُصَحِّحُ قِرَاءَتَكَ!</p>
+                </div>
+
+                <!-- أزرار تصفية المستويات -->
+                <div class="flex flex-wrap justify-center gap-2">
+                    <button onclick="filterStories('all')" class="filter-btn active-filter bg-indigo-600 text-white px-4 py-2 rounded-2xl font-extrabold text-sm shadow transition" data-filter="all">الْكُلُّ (20)</button>
+                    <button onclick="filterStories('easy')" class="filter-btn bg-emerald-100 text-emerald-800 hover:bg-emerald-200 px-4 py-2 rounded-2xl font-extrabold text-sm transition" data-filter="easy">🌱 مُبْتَدِئ (1-7)</button>
+                    <button onclick="filterStories('medium')" class="filter-btn bg-amber-100 text-amber-800 hover:bg-amber-200 px-4 py-2 rounded-2xl font-extrabold text-sm transition" data-filter="medium">🚀 مُتَوَسِّط (8-14)</button>
+                    <button onclick="filterStories('hard')" class="filter-btn bg-rose-100 text-rose-800 hover:bg-rose-200 px-4 py-2 rounded-2xl font-extrabold text-sm transition" data-filter="hard">👑 مُتَقَدِّم (15-20)</button>
+                </div>
+            </div>
+
+            <!-- شبكة بطاقات القصص الـ 20 -->
+            <div id="stories-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+                <!-- يتم توليد البطاقات تلقائياً بواسطة JavaScript -->
+            </div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- 2. شاشة القراءة والتقييم التفاعلي (اللعبة التعليمية) -->
+        <!-- ========================================================= -->
+        <section id="reader-view" class="hidden space-y-6">
+            
+            <!-- شريط التنقل العلوي داخل القصة -->
+            <div class="flex flex-wrap items-center justify-between gap-3 bg-white p-4 rounded-3xl shadow-md border-2 border-indigo-100">
+                <button onclick="showLibraryView()" class="bg-slate-100 hover:bg-slate-200 text-slate-800 font-extrabold px-4 py-2.5 rounded-2xl flex items-center gap-2 transition">
+                    <i class="fas fa-arrow-right"></i>
+                    <span>الْعَوْدَةُ لِلْقِصَصِ</span>
+                </button>
+
+                <div class="flex items-center gap-2">
+                    <span id="story-level-badge" class="px-3 py-1 rounded-xl font-extrabold text-xs md:text-sm bg-emerald-100 text-emerald-800">مُسْتَوَى مُبْتَدِئ</span>
+                    <span id="story-number-badge" class="px-3 py-1 rounded-xl font-extrabold text-xs md:text-sm bg-indigo-100 text-indigo-800">قِصَّة 1 مِنْ 20</span>
+                </div>
+
+                <!-- التحكم بحجم الخط -->
+                <div class="flex items-center gap-2 bg-sky-50 px-3 py-1.5 rounded-2xl border border-sky-200">
+                    <span class="text-xs font-bold text-sky-900">حَجْمُ الْخَطِّ:</span>
+                    <button onclick="changeFontSize(-2)" class="w-8 h-8 bg-white rounded-xl font-black text-sky-700 shadow hover:bg-sky-100">-</button>
+                    <button onclick="changeFontSize(2)" class="w-8 h-8 bg-white rounded-xl font-black text-sky-700 shadow hover:bg-sky-100">+</button>
+                </div>
+            </div>
+
+            <!-- التخطيط الرئيسي: بطاقة القصة + لوحة المعلم المصحح -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                
+                <!-- العمود الأيمن (7 أعمدة): لوحة القصة المشكلة الملونة -->
+                <div class="lg:col-span-7 bg-white rounded-[2rem] shadow-xl border-4 border-amber-300 overflow-hidden story-card-frame relative">
+                    <!-- زينة علوية ملونة -->
+                    <div id="story-card-header" class="bg-gradient-to-l from-amber-400 via-orange-400 to-rose-400 p-5 text-white flex items-center justify-between">
+                        <div class="flex items-center gap-4">
+                            <div id="story-emoji" class="w-16 h-16 bg-white/95 rounded-2xl flex items-center justify-center text-4xl shadow-md">
+                                🐱
+                            </div>
+                            <div>
+                                <span class="text-xs font-extrabold bg-black/20 px-3 py-1 rounded-full">اقْرَأِ الْقِصَّةَ بِصَوْتٍ وَاضِحٍ</span>
+                                <h2 id="story-title" class="text-2xl md:text-3xl font-black mt-1 drop-shadow">الْقِطَّةُ وَالْكُرَةُ</h2>
+                            </div>
+                        </div>
+
+                        <!-- زر الاستماع للقصة كاملة بصوت المعلم -->
+                        <button onclick="speakFullStory()" id="listen-all-btn" class="bg-white text-orange-600 hover:bg-orange-50 font-black px-4 py-3 rounded-2xl shadow-lg flex flex-col items-center gap-1 transition transform hover:scale-105">
+                            <i class="fas fa-volume-high text-xl"></i>
+                            <span class="text-xs">اسْمَعِ الْقِصَّةَ</span>
+                        </button>
+                    </div>
+
+                    <!-- تلميح تفاعلي -->
+                    <div class="bg-amber-50 border-b-2 border-amber-200 px-5 py-2.5 flex items-center justify-between text-xs md:text-sm font-bold text-amber-900">
+                        <span>💡 تَلْمِيحٌ: اضْغَطْ عَلَى أَيِّ كَلِمَةٍ لِتَسْمَعَ نُطْقَهَا الصَّحِيحَ!</span>
+                        <span id="story-word-count" class="bg-amber-200 px-2.5 py-0.5 rounded-lg">0 كَلِمَة</span>
+                    </div>
+
+                    <!-- نص القصة المشكل التفاعلي -->
+                    <div class="p-6 md:p-8">
+                        <div id="story-content-container" class="story-text-font text-2xl md:text-3xl text-slate-900 text-justify leading-loose">
+                            <!-- الكلمات التفاعلية تضاف هنا -->
+                        </div>
+                    </div>
+
+                    <!-- الحكمة / السؤال التفاعلي أسفل القصة -->
+                    <div class="bg-sky-50 border-t-2 border-sky-200 p-4 md:p-5 flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-full bg-sky-500 text-white flex items-center justify-center text-lg shrink-0">
+                            <i class="fas fa-lightbulb"></i>
+                        </div>
+                        <div>
+                            <span class="text-xs font-black text-sky-700 block">الْقِيمَةُ التَّرْبَوِيَّةُ مِنَ الْقِصَّةِ:</span>
+                            <p id="story-moral" class="text-sm md:text-base font-extrabold text-slate-800">الْمُثَابَرَةُ وَالْبَحْثُ يُوصِلَانِ إِلَى النَّجَاحِ.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- العمود الأيسر (5 أعمدة): المعلم الصوتي المصحح ونتائج التقييم -->
+                <div class="lg:col-span-5 space-y-5">
+                    
+                    <!-- بطاقة التحكم بالميكروفون والاستماع -->
+                    <div class="bg-white rounded-[2rem] p-6 shadow-xl border-4 border-indigo-200 text-center space-y-4">
+                        <div class="inline-flex items-center gap-2 bg-indigo-50 text-indigo-800 px-4 py-1.5 rounded-full font-extrabold text-sm">
+                            <i class="fas fa-robot text-indigo-600"></i>
+                            <span>الْمُصَحِّحُ اللُّغَوِيُّ الذَّكِيُّ</span>
+                        </div>
+
+                        <p id="mic-status-text" class="text-slate-600 font-bold text-sm md:text-base">
+                            اضْغَطْ عَلَى زِرِّ الْمِيكْرُوفُونِ وَابْدَأْ بِقِرَاءَةِ الْقِصَّةِ بِصَوْتٍ مُرْتَفِعٍ وَوَاضِحٍ!
+                        </p>
+
+                        <!-- زر التسجيل الكبير -->
+                        <div class="py-2 flex justify-center items-center gap-4">
+                            <button id="record-btn" onclick="toggleRecording()" class="w-24 h-24 rounded-full bg-gradient-to-tr from-rose-500 to-red-600 hover:from-rose-600 hover:to-red-700 text-white shadow-2xl flex flex-col items-center justify-center transition transform hover:scale-105 border-4 border-white">
+                                <i id="record-icon" class="fas fa-microphone text-3xl mb-1"></i>
+                                <span id="record-label" class="text-xs font-black">ابْدَأِ الْقِرَاءَةَ</span>
+                            </button>
+
+                            <button id="reset-btn" onclick="resetCurrentStory()" class="w-14 h-14 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 flex flex-col items-center justify-center transition shadow" title="إعادة المحاولة">
+                                <i class="fas fa-rotate-right text-lg"></i>
+                                <span class="text-[10px] font-bold mt-0.5">إِعَادَة</span>
+                            </button>
+                        </div>
+
+                        <!-- مربع عرض ما يسمعه المعلم مباشرة -->
+                        <div class="bg-slate-50 rounded-2xl p-3.5 border-2 border-dashed border-slate-300 text-right">
+                            <div class="flex items-center justify-between mb-1">
+                                <span class="text-xs font-extrabold text-slate-500 flex items-center gap-1.5">
+                                    <span id="live-dot" class="w-2.5 h-2.5 rounded-full bg-slate-400"></span>
+                                    مَا يَسْمَعُهُ الْمُعَلِّمُ الْآنَ:
+                                </span>
+                                <button onclick="toggleManualInput()" class="text-xs text-indigo-600 hover:underline font-bold">
+                                    <i class="fas fa-keyboard"></i> إِدْخَالٌ يَدَوِيٌّ / تَجْرِبَةٌ
+                                </button>
+                            </div>
+                            <p id="live-transcript" class="text-sm md:text-base font-bold text-indigo-950 min-h-[44px] leading-relaxed">
+                                ... بانتظار صوتك الجميل يا بطل ...
+                            </p>
+
+                            <!-- حقل بديل في حال عدم توفر ميكروفون أو للتجربة السريعة -->
+                            <div id="manual-input-box" class="hidden mt-3 pt-3 border-t border-slate-200 space-y-2">
+                                <textarea id="manual-text-area" rows="2" class="w-full p-2.5 rounded-xl border-2 border-indigo-200 text-sm font-bold focus:outline-none focus:border-indigo-500" placeholder="اكتب النص المقروء هنا لتجربة التقييم والتصحيح..."></textarea>
+                                <button onclick="evaluateManualText()" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold py-2 rounded-xl text-sm shadow">
+                                    تَقْيِيمُ الْقِرَاءَةِ الْآنَ ✨
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- ===================================================== -->
+                    <!-- بطاقة النتيجة والتدقيق والتدريب على الكلمات الخاطئة -->
+                    <!-- ===================================================== -->
+                    <div id="results-panel" class="hidden bg-white rounded-[2rem] p-6 shadow-xl border-4 border-emerald-300 space-y-5 transition-all">
+                        <div class="flex items-center justify-between border-b-2 border-slate-100 pb-3">
+                            <h3 class="text-xl font-black text-slate-900 flex items-center gap-2">
+                                <span>📊 نَتِيجَةُ التَّقْيِيمِ وَالتَّدْقِيقِ</span>
+                            </h3>
+                            <div id="earned-stars-display" class="text-2xl tracking-widest">
+                                ⭐⭐⭐
+                            </div>
+                        </div>
+
+                        <!-- رسالة التشجيع -->
+                        <div id="encouragement-banner" class="bg-gradient-to-l from-emerald-500 to-teal-500 text-white p-4 rounded-2xl text-center shadow">
+                            <p id="encouragement-text" class="font-black text-lg">مُمْتَازٌ يَا بَطَلُ! قِرَاءَةٌ رَائِعَةٌ!</p>
+                            <p id="accuracy-percent-text" class="text-xs md:text-sm font-bold text-emerald-100 mt-0.5">نِسْبَةُ الدِّقَّةِ: 100%</p>
+                        </div>
+
+                        <!-- إحصائيات الكلمات الصحيحة والخاطئة -->
+                        <div class="grid grid-cols-3 gap-3 text-center">
+                            <div class="bg-slate-50 p-3 rounded-2xl border border-slate-200">
+                                <span class="text-xs font-bold text-slate-500 block">إِجْمَالِيُّ الْكَلِمَاتِ</span>
+                                <span id="stat-total" class="text-2xl font-black text-slate-800">0</span>
+                            </div>
+                            <div class="bg-emerald-50 p-3 rounded-2xl border-2 border-emerald-200">
+                                <span class="text-xs font-bold text-emerald-700 block">كَلِمَاتٌ صَحِيحَةٌ ✅</span>
+                                <span id="stat-correct" class="text-2xl font-black text-emerald-600">0</span>
+                            </div>
+                            <div class="bg-rose-50 p-3 rounded-2xl border-2 border-rose-200">
+                                <span class="text-xs font-bold text-rose-700 block">تَحْتَاجُ تَدْرِيبًا ❌</span>
+                                <span id="stat-wrong" class="text-2xl font-black text-rose-600">0</span>
+                            </div>
+                        </div>
+
+                        <!-- قسم التدريب على الكلمات الخاطئة -->
+                        <div id="practice-section" class="space-y-3">
+                            <div class="flex items-center justify-between">
+                                <h4 class="font-black text-rose-700 text-sm md:text-base flex items-center gap-1.5">
+                                    <i class="fas fa-dumbbell"></i>
+                                    <span>كَلِمَاتٌ لِلتَّدْرِيبِ (اضْغَطْ لِتَسْمَعَ النُّطْقَ):</span>
+                                </h4>
+                            </div>
+
+                            <div id="wrong-words-list" class="flex flex-wrap gap-2 bg-rose-50/70 p-3.5 rounded-2xl border border-rose-200 min-h-[60px]">
+                                <!-- الكلمات الخاطئة تدرج هنا كأزرار ناطقة -->
+                            </div>
+                        </div>
+
+                        <!-- زر الانتقال للقصة التالية -->
+                        <button onclick="nextStory()" class="w-full bg-gradient-to-l from-amber-400 to-orange-500 hover:from-amber-500 hover:to-orange-600 text-indigo-950 font-black py-3.5 rounded-2xl shadow-lg text-base md:text-lg flex items-center justify-center gap-2 transition transform hover:scale-[1.02]">
+                            <span>الْقِصَّةُ التَّالِيَةُ</span>
+                            <i class="fas fa-arrow-left"></i>
+                        </button>
+                    </div>
+
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- ===================================================================== -->
+    <!-- البرمجة والبيانات (20 قصة مشكلة + محرك التعرف الصوتي والمقارنة) -->
+    <!-- ===================================================================== -->
+    <script>
+        /**
+         * قاعدة بيانات القصص الـ 20 المشكّلة بالكامل
+         * مستوحاة من النماذج المرفقة (الحديقة، القطة والكرة، مريم، الوصول إلى القمر، الصديق الوفي، الدب والتفاح، وغيرها)
+         */
+        const STORIES_DATA = [
+            {
+                id: 1,
+                title: "الْقِطَّةُ وَالْكُرَةُ",
+                level: "easy",
+                levelName: "مُبْتَدِئ",
+                emoji: "🐱",
+                color: "from-teal-400 to-emerald-500",
+                moral: "الْبَحْثُ وَالْمُثَابَرَةُ يُسَاعِدَانِنَا عَلَى إِيجَادِ أَشْيَائِنَا.",
+                text: "كَانَتْ هُنَاكَ قِطَّةٌ صَغِيرَةٌ تُحِبُّ اللَّعِبَ بِالْكُرَةِ. فِي يَوْمٍ مِنَ الْأَيَّامِ، ضَاعَتِ الْكُرَةُ فِي الْحَدِيقَةِ. بَحَثَتِ الْقِطَّةُ فِي كُلِّ مَكَانٍ حَتَّى وَجَدَتْهَا تَحْتَ شُجَيْرَةٍ. فَرِحَتِ الْقِطَّةُ، وَعَادَتْ تَلْعَبُ مَرَّةً أُخْرَى."
+            },
+            {
+                id: 2,
+                title: "مَرْيَمُ وَالزُّهُورُ",
+                level: "easy",
+                levelName: "مُبْتَدِئ",
+                emoji: "🌸",
+                color: "from-pink-400 to-rose-500",
+                moral: "الْمُحَافَظَةُ عَلَى الزُّهُورِ وَالْحَدَائِقِ تُجَمِّلُ بِيئَتَنَا.",
+                text: "ذَهَبَتْ مَرْيَمُ إِلَى الْحَدِيقَةِ. رَأَتْ مَرْيَمُ شَجَرَةً كَبِيرَةً. تَحْتَ الشَّجَرَةِ زَهْرَةٌ حَمْرَاءُ. مَرْيَمُ تُحِبُّ الزُّهُورَ. جَلَسَتْ مَرْيَمُ تَلْعَبُ فِي الْحَدِيقَةِ."
+            },
+            {
+                id: 3,
+                title: "الْحَدِيقَةُ الْجَمِيلَةُ",
+                level: "easy",
+                levelName: "مُبْتَدِئ",
+                emoji: "☀️",
+                color: "from-sky-400 to-blue-500",
+                moral: "اللَّعِبُ فِي الْهَوَاءِ الطَّلْقِ يُنَشِّطُ الْجِسْمَ وَالْعَقْلَ.",
+                text: "السَّمَاءُ صَافِيَةٌ الْيَوْمَ وَالشَّمْسُ تُشْرِقُ بِقُوَّةٍ. ذَهَبْنَا إِلَى الْحَدِيقَةِ لِنَلْعَبَ بِالْكُرَةِ. رَأَيْتُ الْأَشْجَارَ وَالزَّهْرَ مِنْ حَوْلِي. أَنَا سَعِيدٌ لِأَنَّ الْجَوَّ جَمِيلٌ وَأُحِبُّ اللَّعِبَ فِي الْهَوَاءِ الطَّلْقِ."
+            },
+            {
+                id: 4,
+                title: "صَبَاحُ سَمَرَ النَّشِيطَةِ",
+                level: "easy",
+                levelName: "مُبْتَدِئ",
+                emoji: "⏰",
+                color: "from-amber-400 to-orange-500",
+                moral: "الِاسْتِيقَاظُ مُبَكِّرًا وَتَنَاوُلُ الْفُطُورِ الصِّحِّيِّ سِرُّ النَّشَاطِ.",
+                text: "دَقَّتِ السَّاعَةُ السَّادِسَةُ. اسْتَيْقَظَتْ سَمَرُ مِنْ نَوْمِهَا. رَتَّبَتْ سَمَرُ سَرِيرَهَا، وَتَنَاوَلَتْ إِفْطَارَهَا عَسَلًا، وَخُبْزًا سَاخِنًا، ثُمَّ ذَهَبَتْ إِلَى الْمَدْرَسَةِ بِنَشَاطٍ."
+            },
+            {
+                id: 5,
+                title: "الدُّبُّ وَشَجَرَةُ التُّفَّاحِ",
+                level: "easy",
+                levelName: "مُبْتَدِئ",
+                emoji: "🐻",
+                color: "from-orange-400 to-red-500",
+                moral: "الْغَابَةُ مَلِيئَةٌ بِالْخَيْرَاتِ وَالْفَوَاكِهِ اللَّذِيذَةِ.",
+                text: "كَانَ هُنَاكَ دُبٌّ صَغِيرٌ يَعِيشُ فِي الْغَابَةِ. فِي يَوْمٍ مِنَ الْأَيَّامِ، وَجَدَ الدُّبُّ شَجَرَةً مُمْتَلِئَةً بِالثِّمَارِ. قَرَّرَ أَنْ يَتَسَلَّقَ الشَّجَرَةَ لِيَأْكُلَ التُّفَّاحَ. أَكَلَ بَعْضَ التُّفَّاحِ، شَعَرَ بِالشَّبَعِ وَنَزَلَ مِنَ الشَّجَرَةِ سَعِيدًا."
+            },
+            {
+                id: 6,
+                title: "الْعُصْفُورُ الصَّغِيرُ",
+                level: "easy",
+                levelName: "مُبْتَدِئ",
+                emoji: "🐦",
+                color: "from-cyan-400 to-teal-500",
+                moral: "الرِّفْقُ بِالطُّيُورِ وَتَقْدِيمُ الْمَاءِ لَهَا عَمَلٌ عَظِيمٌ.",
+                text: "طَارَ عُصْفُورٌ صَغِيرٌ فَوْقَ الْأَشْجَارِ. شَعَرَ الْعُصْفُورُ بِالْعَطَشِ الشَّدِيدِ. نَزَلَ إِلَى جَدْوَلِ الْمَاءِ الصَّافِي. شَرِبَ الْعُصْفُورُ حَتَّى ارْتَوَى، ثُمَّ غَرَّدَ بِصَوْتٍ جَمِيلٍ فَوْقَ الْغُصْنِ."
+            },
+            {
+                id: 7,
+                title: "سَمَكَةُ الْبَحْرِ الذَّهَبِيَّةُ",
+                level: "easy",
+                levelName: "مُبْتَدِئ",
+                emoji: "🐠",
+                color: "from-blue-400 to-indigo-500",
+                moral: "طَاعَةُ الْوَالِدَيْنِ تَحْمِينَا مِنَ الْأَخْطَارِ.",
+                text: "تَعِيشُ سَمَكَةٌ ذَهَبِيَّةٌ فِي الْبَحْرِ الْوَاسِعِ. تَسْبَحُ السَّمَكَةُ مَعَ أَصْدِقَائِهَا بِفَرَحٍ. سَمِعَتْ نَصِيحَةَ أُمِّهَا وَلَمْ تَبْتَعِدْ عَنِ الشَّاطِئِ. عَاشَتِ السَّمَكَةُ بِأَمَانٍ وَسَعَادَةٍ."
+            },
+            {
+                id: 8,
+                title: "الْوُصُولُ إِلَى الْقَمَرِ",
+                level: "medium",
+                levelName: "مُتَوَسِّط",
+                emoji: "🚀",
+                color: "from-indigo-500 to-purple-600",
+                moral: "الْعِلْمُ وَالْقِرَاءَةُ يُحَقِّقَانِ أَكْبَرَ الْأَحْلَامِ.",
+                text: "إِبْرَاهِيمُ صَدِيقِي يَتَمَنَّى أَنْ يَصِلَ إِلَى الْقَمَرِ؛ فَأَصْبَحَ يُتَابِعُ أَخْبَارَ رُوَّادِ الْفَضَاءِ الَّذِينَ ذَهَبُوا إِلَى الْقَمَرِ، وَأَرَادَ أَنْ يَعْرِفَ كَيْفَ وَصَلُوا إِلَى الْقَمَرِ، وَكَانَ يَجْمَعُ صُوَرًا عَنْ صُخُورِ الْقَمَرِ وَالرَّحَلَاتِ الْفَضَائِيَّةِ إِلَيْهِ، فَهُوَ يُحِبُّ أَنْ يَرَى الْوَجْهَ الْآخَرَ لِلْقَمَرِ."
+            },
+            {
+                id: 9,
+                title: "جَارُ الْمَسْجِدِ",
+                level: "medium",
+                levelName: "مُتَوَسِّط",
+                emoji: "🕌",
+                color: "from-emerald-500 to-green-600",
+                moral: "تَفَقُّدُ الْجِيرَانِ وَمُسَاعَدَتُهُمْ وَاجِبٌ إِنْسَانِيٌّ وَدِينِيٌّ.",
+                text: "ذَهَبَ مُحَمَّدٌ إِلَى مَسْجِدِ الْقَرْيَةِ، وَجَلَسَ يَنْتَظِرُ صَلَاةَ الْفَجْرِ، وَلَمَّا تَمَّتِ الصَّلَاةُ، قَالَ مُحَمَّدٌ: يَا أَبِي، لَمْ يَأْتِ جَارُ الْمَسْجِدِ جُبْرَانُ لِلصَّلَاةِ. وَفِي الصَّبَاحِ ذَهَبَ مُحَمَّدٌ إِلَى بَيْتِ جُبْرَانَ. وَعَادَ حَزِينًا يَجْرِي وَقَالَ: جُبْرَانُ مَرِيضٌ. قَالَ الْوَالِدُ: يَجِبُ أَنْ نَجُودَ بِالْمَالِ يَا وَلَدِي، وَنَشْتَرِيَ الدَّوَاءَ لِجُبْرَانَ."
+            },
+            {
+                id: 10,
+                title: "شَتْلَةُ اللَّيْمُونِ",
+                level: "medium",
+                levelName: "مُتَوَسِّط",
+                emoji: "🌱",
+                color: "from-lime-500 to-emerald-600",
+                moral: "الْعِنَايَةُ بِالْأَشْجَارِ تَمْنَحُنَا الظِّلَّ وَالْهَوَاءَ النَّقِيَّ وَالثِّمَارَ.",
+                text: "فِي صَبَاحٍ مُشْرِقٍ، خَرَجَ سَامِي إِلَى حَدِيقَةِ بَيْتِهِ الْكَبِيرَةِ بِفَرَحٍ وَنَشَاطٍ كَبِيرٍ. أَحْضَرَ شَتْلَةَ لَيْمُونٍ صَغِيرَةً وَمِجْرَفَةً مَعْدِنِيَّةً لِيَزْرَعَهَا قُرْبَ سُورِ الْحَدِيقَةِ الْمُزْهِرِ. حَفَرَ الْأَرْضَ الْخِصْبَةَ بِقُوَّةٍ وَعَزِيمَةٍ، ثُمَّ وَضَعَ الشَّتْلَةَ بِعِنَايَةٍ فَرِيدَةٍ وَسَقَاهَا بِقَلِيلٍ مِنَ الْمَاءِ الْعَذْبِ."
+            },
+            {
+                id: 11,
+                title: "الصَّدِيقُ الْوَفِيُّ",
+                level: "medium",
+                levelName: "مُتَوَسِّط",
+                emoji: "🤝",
+                color: "from-blue-500 to-cyan-600",
+                moral: "الصَّدَاقَةُ الْحَقِيقِيَّةُ تَظْهَرُ فِي وَقْتِ الشِّدَّةِ وَالْمَرَضِ.",
+                text: "كَانَ أَحْمَدُ وَخَالِدٌ صَدِيقَيْنِ يَدْرُسَانِ فِي صَفٍّ وَاحِدٍ. فِي أَحَدِ الْأَيَّامِ، مَرِضَ خَالِدٌ وَغَابَ عَنِ الْمَدْرَسَةِ. زَارَهُ أَحْمَدُ بَعْدَ الدِّرَاسَةِ، وَأَحْضَرَ لَهُ دُرُوسَهُ وَبَعْضَ الْفَوَاكِهِ. فَرِحَ خَالِدٌ بِزِيَارَةِ صَدِيقِهِ، وَشَكَرَهُ كَثِيرًا."
+            },
+            {
+                id: 12,
+                title: "أَحْمَدُ وَالْأَرْنَبُ الصَّغِيرُ",
+                level: "medium",
+                levelName: "مُتَوَسِّط",
+                emoji: "🐇",
+                color: "from-amber-500 to-yellow-600",
+                moral: "الرِّفْقُ بِالْحَيَوَانَاتِ يَجْلِبُ السَّعَادَةَ وَالرِّضَا.",
+                text: "فِي قَرْيَةٍ هَادِئَةٍ تَحْتَ سَفْحِ جَبَلٍ كَبِيرٍ، كَانَ هُنَاكَ طِفْلٌ اسْمُهُ أَحْمَدُ يُحِبُّ التَّجَوُّلَ فِي الْحُقُولِ. سَمِعَ صَوْتَ أَنِينٍ خَفِيفٍ قَادِمًا مِنْ خَلْفِ الْأَعْشَابِ. اقْتَرَبَ أَحْمَدُ بِحَذَرٍ فَرَأَى أَرْنَبًا صَغِيرًا قَدْ عَلِقَتْ سَاقُهُ بَيْنَ غُصْنَيْنِ. حَرَّرَ أَحْمَدُ سَاقَ الْأَرْنَبِ بِرِفْقٍ شَدِيدٍ."
+            },
+            {
+                id: 13,
+                title: "النَّحْلَةُ النَّشِيطَةُ",
+                level: "medium",
+                levelName: "مُتَوَسِّط",
+                emoji: "🐝",
+                color: "from-yellow-400 to-amber-500",
+                moral: "الْعَمَلُ الْجَمَاعِيُّ وَالنَّشَاطُ يُثْمِرَانِ خَيْرًا وَبَرَكَةً.",
+                text: "تَسْتَيْقِظُ النَّحْلَةُ النَّشِيطَةُ مَعَ إِشْرَاقَةِ الشَّمْسِ كُلَّ صَبَاحٍ. تَتَنَقَّلُ بَيْنَ الْأَزْهَارِ الْمُلَوَّنَةِ لِتَجْمَعَ الرَّحِيقَ اللَّذِيذَ. تَعُودُ إِلَى الْخَلِيَّةِ لِتَصْنَعَ عَسَلًا صَافِيًا فِيهِ شِفَاءٌ لِلنَّاسِ."
+            },
+            {
+                id: 14,
+                title: "الْكِتَابُ خَيْرُ جَلِيسٍ",
+                level: "medium",
+                levelName: "مُتَوَسِّط",
+                emoji: "📖",
+                color: "from-purple-500 to-indigo-600",
+                moral: "الْقِرَاءَةُ تُنِيرُ الْعَقْلَ وَتَزِيدُ الْمَعْرِفَةَ.",
+                text: "تُحِبُّ لَيْلَى زِيَارَةَ مَكْتَبَةِ الْمَدْرَسَةِ كُلَّ أُسْبُوعٍ. تَخْتَارُ قِصَّةً مُفِيدَةً وَتَقْرَؤُهَا بِهُدُوءٍ وَتَرْكِيزٍ. تَعَلَّمَتْ لَيْلَى مِنَ الْكُتُبِ مَعْلُومَاتٍ كَثِيرَةً عَنِ الْبِحَارِ وَالْكَوَاكِبِ وَالْحَيَوَانَاتِ."
+            },
+            {
+                id: 15,
+                title: "الْأَمَانَةُ تَاجُ الْأَخْلَاقِ",
+                level: "hard",
+                levelName: "مُتَقَدِّم",
+                emoji: "💎",
+                color: "from-rose-500 to-pink-600",
+                moral: "الْأَمَانَةُ صِفَةٌ نَبِيلَةٌ تَرْفَعُ قَدْرَ الْإِنْسَانِ عِنْدَ اللَّهِ وَالنَّاسِ.",
+                text: "وَجَدَ طَارِقٌ مِحْفَظَةً جِلْدِيَّةً مَمْلُوءَةً بِالنُّقُودِ أَمَامَ بَابِ الْمَدْرَسَةِ. لَمْ يَتَرَدَّدْ طَارِقٌ لَحْظَةً وَاحِدَةً، بَلْ أَسْرَعَ بِهَا إِلَى مُدِيرِ الْمَدْرَسَةِ. شَكَرَهُ الْمُدِيرُ أَمَامَ جَمِيعِ التَّلَامِيذِ عَلَى أَمَانَتِهِ وَحُسْنِ تَرْبِيَتِهِ."
+            },
+            {
+                id: 16,
+                title: "قَطْرَةُ الْمَاءِ الثَّمِينَةُ",
+                level: "hard",
+                levelName: "مُتَقَدِّم",
+                emoji: "💧",
+                color: "from-cyan-500 to-blue-600",
+                moral: "الْمَاءُ أَسَاسُ الْحَيَاةِ، فَلْنُحَافِظْ عَلَيْهِ وَلَا نُسْرِفْ فِيهِ.",
+                text: "رَأَى عُمَرُ صُنْبُورَ الْمَاءِ يَقْطُرُ فِي فِنَاءِ الْمَنْزِلِ. أَسْرَعَ عُمَرُ وَأَحْكَمَ إِغْلَاقَ الصُّنْبُورِ جَيِّدًا. قَالَ لَهُ وَالِدُهُ: أَحْسَنْتَ يَا بُنَيَّ، فَقَطْرَةُ الْمَاءِ تَعْنِي الْحَيَاةَ لِلْإِنْسَانِ وَالنَّبَاتِ وَالْحَيَوَانِ."
+            },
+            {
+                id: 17,
+                title: "التَّعَاوُنُ قُوَّةٌ",
+                level: "hard",
+                levelName: "مُتَقَدِّم",
+                emoji: "🏗️",
+                color: "from-orange-500 to-amber-600",
+                moral: "يَدُ اللَّهِ مَعَ الْجَمَاعَةِ، وَبِالتَّعَاوُنِ تَهُونُ الصِّعَابُ.",
+                text: "اتَّفَقَ أَبْنَاءُ الْحَيِّ عَلَى تَنْظِيفِ السَّاحَةِ الْعَامَّةِ وَزِرَاعَتِهَا بِالْأَشْجَارِ. تَعَاوَنَ الْجَمِيعُ بِحَمَاسٍ؛ فَهَذَا يَحْمِلُ الشَّتْلَةَ، وَذَاكَ يَحْفِرُ التُّرْبَةَ، وَالْآخَرُ يَسْقِي الْغِرَاسَ. وَفِي وَقْتٍ قَصِيرٍ تَحَوَّلَتِ السَّاحَةُ إِلَى جَنَّةٍ خَضْرَاءَ."
+            },
+            {
+                id: 18,
+                title: "رِحْلَةٌ إِلَى الْمَتْحَفِ الْوَطَنِيِّ",
+                level: "hard",
+                levelName: "مُتَقَدِّم",
+                emoji: "🏛️",
+                color: "from-violet-500 to-purple-700",
+                moral: "الِاعْتِزَازُ بِالتَّارِيخِ وَالْحَضَارَةِ يَدْفَعُنَا لِبِنَاءِ الْمُسْتَقْبَلِ.",
+                text: "نَظَّمَتِ الْمَدْرَسَةُ رِحْلَةً عِلْمِيَّةً إِلَى الْمَتْحَفِ الْوَطَنِيِّ. شَاهَدَ التَّلَامِيذُ الْمَخْطُوطَاتِ النَّادِرَةَ وَالْأَوَانِيَ الْأَثَرِيَّةَ الْقَدِيمَةَ. اسْتَمَعَ الْجَمِيعُ بِإِعْجَابٍ إِلَى شَرْحِ الْمُرْشِدِ عَنْ عَرَاقَةِ أَجْدَادِنَا وَإِبْدَاعِهِمْ."
+            },
+            {
+                id: 19,
+                title: "الْوَقْتُ كَالسَّيْفِ",
+                level: "hard",
+                levelName: "مُتَقَدِّم",
+                emoji: "⏳",
+                color: "from-emerald-600 to-teal-700",
+                moral: "تَنْظِيمُ الْوَقْتِ مِفْتَاحُ التَّفَوُّقِ وَالنَّجَاحِ فِي الْحَيَاةِ.",
+                text: "يُقَسِّمُ سَلْمَانُ يَوْمَهُ بِنِظَامٍ دَقِيقٍ؛ فَيُخَصِّصُ وَقْتًا لِلْمُذَاكَرَةِ، وَوَقْتًا لِلرِّيَاضَةِ، وَوَقْتًا لِمُسَاعَدَةِ أُسْرَتِهِ. وَبِفَضْلِ تَنْظِيمِهِ لِوَقْتِهِ، تَفَوَّقَ سَلْمَانُ فِي دِرَاسَتِهِ وَنَالَ جَائِزَةَ الطَّالِبِ الْمِثَالِيِّ."
+            },
+            {
+                id: 20,
+                title: "حُلْمُ الْمُخْتَرِعِ الصَّغِيرِ",
+                level: "hard",
+                levelName: "مُتَقَدِّم",
+                emoji: "⚙️",
+                color: "from-indigo-600 to-blue-700",
+                moral: "الِابْتِكَارُ وَالتَّجْرِبَةُ يَصْنَعَانِ عُلَمَاءَ الْمُسْتَقْبَلِ.",
+                text: "يَجْلِسُ زِيَادٌ فِي غُرْفَتِهِ يُرَكِّبُ الْقِطَعَ الْإِلِكْتُرُونِيَّةَ الصَّغِيرَةَ بِشَغَفٍ. حَاوَلَ مَرَّاتٍ عَدِيدَةً صُنْعَ رُوبُوتٍ صَغِيرٍ يَتَحَرَّكُ بِالطَّاقَةِ الشَّمْسِيَّةِ. وَبَعْدَ صَبْرٍ وَإِصْرَارٍ، نَجَحَ اخْتِرَاعُهُ وَصَفَّقَ لَهُ الْجَمِيعُ بِفَخْرٍ."
+            }
+        ];
+
+        // متغيرات الحالة العامة للتطبيق
+        let currentStory = null;
+        let currentFilter = 'all';
+        let currentFontSize = 28; // بالبكسل
+        let isRecording = false;
+        let recognition = null;
+        let finalTranscript = '';
+        let userProgress = JSON.parse(localStorage.getItem('arabic_reading_progress_v1')) || {};
+
+        // تهيئة الصفحة عند التحميل
+        window.onload = function() {
+            updateHeaderStats();
+            renderStoriesGrid();
+            initSpeechRecognition();
+        };
+
+        /**
+         * عرض رسالة تنبيه جميلة بدلاً من alert()
+         */
+        function showToast(message, type = 'info') {
+            const box = document.getElementById('toast-box');
+            const text = document.getElementById('toast-text');
+            const icon = document.getElementById('toast-icon');
+
+            text.textContent = message;
+            if (type === 'success') {
+                icon.className = 'fas fa-check-circle text-emerald-400 text-xl';
+            } else if (type === 'error') {
+                icon.className = 'fas fa-exclamation-triangle text-rose-400 text-xl';
+            } else {
+                icon.className = 'fas fa-info-circle text-amber-400 text-xl';
+            }
+
+            box.classList.remove('hidden');
+            clearTimeout(window.toastTimer);
+            window.toastTimer = setTimeout(() => {
+                box.classList.add('hidden');
+            }, 3500);
+        }
+
+        /**
+         * تحديث إحصائيات النجوم والقصص المكتملة في الهيدر
+         */
+        function updateHeaderStats() {
+            let totalStars = 0;
+            let completed = 0;
+            Object.values(userProgress).forEach(p => {
+                totalStars += (p.stars || 0);
+                if (p.stars > 0) completed++;
+            });
+            document.getElementById('total-stars').textContent = totalStars;
+            document.getElementById('completed-count').textContent = `${completed} / ${STORIES_DATA.length}`;
+        }
+
+        /**
+         * تصفية القصص حسب المستوى
+         */
+        function filterStories(level) {
+            currentFilter = level;
+            document.querySelectorAll('.filter-btn').forEach(btn => {
+                if (btn.dataset.filter === level) {
+                    btn.classList.add('ring-4', 'ring-indigo-300', 'scale-105');
+                } else {
+                    btn.classList.remove('ring-4', 'ring-indigo-300', 'scale-105');
+                }
+            });
+            renderStoriesGrid();
+        }
+
+        /**
+         * رسم بطاقات القصص الـ 20 في المكتبة
+         */
+        function renderStoriesGrid() {
+            const grid = document.getElementById('stories-grid');
+            grid.innerHTML = '';
+
+            const filtered = currentFilter === 'all'
+                ? STORIES_DATA
+                : STORIES_DATA.filter(s => s.level === currentFilter);
+
+            filtered.forEach(story => {
+                const prog = userProgress[story.id] || { stars: 0, accuracy: 0 };
+                const starsHtml = [1, 2, 3].map(i =>
+                    `<span class="${i <= prog.stars ? 'text-amber-400 drop-shadow' : 'text-slate-300'} text-xl">★</span>`
+                ).join('');
+
+                const levelBadgeClass =
+                    story.level === 'easy' ? 'bg-emerald-100 text-emerald-800' :
+                    story.level === 'medium' ? 'bg-amber-100 text-amber-800' :
+                    'bg-rose-100 text-rose-800';
+
+                const card = document.createElement('div');
+                card.className = `bg-white rounded-3xl shadow-lg hover:shadow-2xl border-4 ${prog.stars > 0 ? 'border-emerald-300' : 'border-white'} overflow-hidden transition transform hover:-translate-y-1.5 cursor-pointer flex flex-col justify-between`;
+                card.onclick = () => openStory(story.id);
+
+                card.innerHTML = `
+                    <div>
+                        <div class="bg-gradient-to-l ${story.color} p-4 text-white flex items-center justify-between">
+                            <span class="bg-black/20 px-3 py-1 rounded-full text-xs font-black">قِصَّة #${story.id}</span>
+                            <span class="text-3xl bg-white/90 w-12 h-12 rounded-2xl flex items-center justify-center shadow">${story.emoji}</span>
+                        </div>
+                        <div class="p-4">
+                            <div class="flex items-center justify-between mb-2">
+                                <span class="text-xs font-extrabold px-2.5 py-1 rounded-lg ${levelBadgeClass}">${story.levelName}</span>
+                                <div class="flex gap-0.5">${starsHtml}</div>
+                            </div>
+                            <h3 class="text-xl font-black text-slate-900 mb-2">${story.title}</h3>
+                            <p class="text-slate-600 text-sm font-bold line-clamp-2 leading-relaxed">${story.text}</p>
+                        </div>
+                    </div>
+                    <div class="px-4 pb-4">
+                        <button class="w-full py-2.5 rounded-2xl font-black text-sm ${prog.stars > 0 ? 'bg-emerald-50 text-emerald-700 border-2 border-emerald-200' : 'bg-indigo-600 text-white shadow'} transition flex items-center justify-center gap-2">
+                            <i class="fas ${prog.stars > 0 ? 'fa-redo' : 'fa-play'}"></i>
+                            <span>${prog.stars > 0 ? `إِعَادَةُ التَّحَدِّي (${prog.accuracy}%)` : 'ابْدَأِ الْقِرَاءَةَ'}</span>
+                        </button>
+                    </div>
+                `;
+                grid.appendChild(card);
+            });
+        }
+
+        /**
+         * العودة إلى مكتبة القصص
+         */
+        function showLibraryView() {
+            stopRecordingIfActive();
+            window.speechSynthesis.cancel();
+            document.getElementById('reader-view').classList.add('hidden');
+            document.getElementById('library-view').classList.remove('hidden');
+            document.getElementById('nav-home-btn').classList.add('hidden');
+            renderStoriesGrid();
+        }
+
+        /**
+         * فتح قصة محددة في شاشة القراءة التفاعلية
+         */
+        function openStory(storyId) {
+            stopRecordingIfActive();
+            window.speechSynthesis.cancel();
+
+            currentStory = STORIES_DATA.find(s => s.id === storyId);
+            if (!currentStory) return;
+
+            document.getElementById('library-view').classList.add('hidden');
+            document.getElementById('reader-view').classList.remove('hidden');
+            document.getElementById('nav-home-btn').classList.remove('hidden');
+
+            // تحديث بيانات القصة
+            document.getElementById('story-title').textContent = currentStory.title;
+            document.getElementById('story-emoji').textContent = currentStory.emoji;
+            document.getElementById('story-moral').textContent = currentStory.moral;
+            document.getElementById('story-number-badge').textContent = `قِصَّة ${currentStory.id} مِنْ ${STORIES_DATA.length}`;
+
+            const levelBadge = document.getElementById('story-level-badge');
+            levelBadge.textContent = `مُسْتَوَى ${currentStory.levelName}`;
+            levelBadge.className = `px-3 py-1 rounded-xl font-extrabold text-xs md:text-sm ${
+                currentStory.level === 'easy' ? 'bg-emerald-100 text-emerald-800' :
+                currentStory.level === 'medium' ? 'bg-amber-100 text-amber-800' :
+                'bg-rose-100 text-rose-800'
+            }`;
+
+            const header = document.getElementById('story-card-header');
+            header.className = `bg-gradient-to-l ${currentStory.color} p-5 text-white flex items-center justify-between`;
+
+            renderStoryWords();
+            resetCurrentStory();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        /**
+         * تقسيم نص القصة إلى كلمات تفاعلية قابلة للنقر والتلوين
+         */
+        function renderStoryWords() {
+            const container = document.getElementById('story-content-container');
+            container.innerHTML = '';
+            container.style.fontSize = `${currentFontSize}px`;
+
+            const words = currentStory.text.trim().split(/\s+/);
+            document.getElementById('story-word-count').textContent = `${words.length} كَلِمَة`;
+
+            words.forEach((word, index) => {
+                const span = document.createElement('span');
+                span.textContent = word;
+                span.className = 'word-token';
+                span.dataset.index = index;
+                span.dataset.word = word;
+                span.title = "اضغط للاستماع إلى نطق الكلمة";
+                span.onclick = () => speakSingleWord(word, span);
+                container.appendChild(span);
+                container.appendChild(document.createTextNode(' '));
+            });
+        }
+
+        /**
+         * تكبير أو تصغير خط القصة
+         */
+        function changeFontSize(delta) {
+            currentFontSize = Math.min(44, Math.max(20, currentFontSize + delta));
+            document.getElementById('story-content-container').style.fontSize = `${currentFontSize}px`;
+        }
+
+        /**
+         * نطق كلمة واحدة عند الضغط عليها للتدريب
+         */
+        function speakSingleWord(word, element = null) {
+            if (!('speechSynthesis' in window)) {
+                showToast('عذراً، متصفحك لا يدعم النطق الصوتي.', 'error');
+                return;
+            }
+            window.speechSynthesis.cancel();
+
+            // إزالة التمييز السابق
+            document.querySelectorAll('.word-active-speak').forEach(el => el.classList.remove('word-active-speak'));
+            if (element) {
+                element.classList.add('word-active-speak');
+            }
+
+            const utterance = new SpeechSynthesisUtterance(word);
+            utterance.lang = 'ar-SA';
+            utterance.rate = 0.85; // سرعة واضحة ومناسبة للأطفال
+            utterance.pitch = 1.05;
+
+            utterance.onend = () => {
+                if (element) element.classList.remove('word-active-speak');
+            };
+
+            window.speechSynthesis.speak(utterance);
+        }
+
+        /**
+         * الاستماع للقصة كاملة بصوت المعلم
+         */
+        function speakFullStory() {
+            if (!('speechSynthesis' in window)) {
+                showToast('عذراً، متصفحك لا يدعم النطق الصوتي.', 'error');
+                return;
+            }
+            if (window.speechSynthesis.speaking) {
+                window.speechSynthesis.cancel();
+                showToast('تَمَّ إِيقَافُ الْقِرَاءَةِ الصَّوْتِيَّةِ.');
+                return;
+            }
+
+            showToast('جَارِي قِرَاءَةُ الْقِصَّةِ بِصَوْتِ الْمُعَلِّمِ... اسْتَمِعْ جَيِّدًا 🎧', 'success');
+            const utterance = new SpeechSynthesisUtterance(currentStory.title + ". " + currentStory.text);
+            utterance.lang = 'ar-SA';
+            utterance.rate = 0.85;
+            window.speechSynthesis.speak(utterance);
+        }
+
+        /**
+         * تهيئة محرك التعرف على الصوت (Web Speech API)
+         */
+        function initSpeechRecognition() {
+            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            if (!SpeechRecognition) {
+                document.getElementById('mic-status-text').innerHTML =
+                    '⚠️ مُتَصَفِّحُكَ لَا يَدْعَمُ الْمِيكْرُوفُونَ التِّلْقَائِيَّ. يُمْكِنُكَ اسْتِخْدَامُ <span class="text-indigo-600 underline cursor-pointer" onclick="toggleManualInput()">الْإِدْخَالِ الْيَدَوِيِّ</span> لِلتَّجْرِبَةِ!';
+                return;
+            }
+
+            recognition = new SpeechRecognition();
+            recognition.lang = 'ar-SA';
+            recognition.continuous = true;
+            recognition.interimResults = true;
+
+            recognition.onstart = () => {
+                isRecording = true;
+                updateMicUI(true);
+            };
+
+            recognition.onresult = (event) => {
+                let interimTranscript = '';
+                for (let i = event.resultIndex; i < event.results.length; ++i) {
+                    if (event.results[i].isFinal) {
+                        finalTranscript += event.results[i][0].transcript + ' ';
+                    } else {
+                        interimTranscript += event.results[i][0].transcript;
+                    }
+                }
+                const combined = (finalTranscript + interimTranscript).trim();
+                document.getElementById('live-transcript').textContent = combined || '... جَارِي الِاسْتِمَاعُ ...';
+            };
+
+            recognition.onerror = (event) => {
+                console.warn('Speech recognition error:', event.error);
+                if (event.error === 'not-allowed') {
+                    showToast('يُرْجَى السَّمَاحُ بِالْوُصُولِ إِلَى الْمِيكْرُوفُونِ مِنَ الْمُتَصَفِّحِ!', 'error');
+                }
+                stopRecordingIfActive();
+            };
+
+            recognition.onend = () => {
+                if (isRecording) {
+                    // انتهى التسجيل، نقوم بتقييم القراءة الآن
+                    isRecording = false;
+                    updateMicUI(false);
+                    if (finalTranscript.trim().length > 0) {
+                        evaluateReading(finalTranscript.trim());
+                    }
+                }
+            };
+        }
+
+        /**
+         * تشغيل أو إيقاف الميكروفون
+         */
+        function toggleRecording() {
+            if (!recognition) {
+                toggleManualInput();
+                showToast('استخدم مربع الإدخال اليدوي لتجربة التقييم!', 'info');
+                return;
+            }
+
+            window.speechSynthesis.cancel();
+
+            if (!isRecording) {
+                finalTranscript = '';
+                document.getElementById('live-transcript').textContent = '🎙️ تَحَدَّثِ الْآنَ... الْمُعَلِّمُ يَسْتَمِعُ إِلَيْكَ!';
+                document.getElementById('results-panel').classList.add('hidden');
+                // إعادة ألوان الكلمات
+                document.querySelectorAll('.word-token').forEach(el => {
+                    el.classList.remove('word-correct', 'word-wrong');
+                });
+                try {
+                    recognition.start();
+                } catch (e) {
+                    console.error(e);
+                }
+            } else {
+                isRecording = false;
+                recognition.stop();
+                updateMicUI(false);
+                const textToEvaluate = document.getElementById('live-transcript').textContent;
+                if (textToEvaluate && !textToEvaluate.includes('تَحَدَّثِ الْآنَ')) {
+                    evaluateReading(textToEvaluate);
+                } else {
+                    showToast('لَمْ نَسْمَعْ أَيَّ كَلِمَاتٍ، حَاوِلْ مَرَّةً أُخْرَى!', 'error');
+                }
+            }
+        }
+
+        function stopRecordingIfActive() {
+            if (isRecording && recognition) {
+                isRecording = false;
+                try { recognition.stop(); } catch (e) {}
+                updateMicUI(false);
+            }
+        }
+
+        /**
+         * تحديث شكل زر الميكروفون وحالة الاستماع
+         */
+        function updateMicUI(recording) {
+            const btn = document.getElementById('record-btn');
+            const icon = document.getElementById('record-icon');
+            const label = document.getElementById('record-label');
+            const status = document.getElementById('mic-status-text');
+            const dot = document.getElementById('live-dot');
+
+            if (recording) {
+                btn.classList.add('mic-recording', 'from-red-600', 'to-rose-700');
+                icon.className = 'fas fa-stop text-3xl mb-1';
+                label.textContent = 'أَنْهِ وَقَيِّمْ';
+                status.innerHTML = '<span class="text-rose-600 font-black">🔴 جَارِي الِاسْتِمَاعُ... اضْغَطْ (أَنْهِ وَقَيِّمْ) عِنْدَ الِانْتِهَاءِ!</span>';
+                dot.className = 'w-3 h-3 rounded-full bg-red-500 animate-ping';
+            } else {
+                btn.classList.remove('mic-recording', 'from-red-600', 'to-rose-700');
+                icon.className = 'fas fa-microphone text-3xl mb-1';
+                label.textContent = 'ابْدَأِ الْقِرَاءَةَ';
+                status.textContent = 'اضْغَطْ عَلَى زِرِّ الْمِيكْرُوفُونِ وَابْدَأْ بِقِرَاءَةِ الْقِصَّةِ بِصَوْتٍ مُرْتَفِعٍ وَوَاضِحٍ!';
+                dot.className = 'w-2.5 h-2.5 rounded-full bg-slate-400';
+            }
+        }
+
+        /**
+         * إظهار/إخفاء مربع الإدخال اليدوي للتجربة السريعة
+         */
+        function toggleManualInput() {
+            const box = document.getElementById('manual-input-box');
+            box.classList.toggle('hidden');
+        }
+
+        function evaluateManualText() {
+            const val = document.getElementById('manual-text-area').value.trim();
+            if (!val) {
+                showToast('يرجى كتابة بعض الكلمات أولاً للتقييم!', 'error');
+                return;
+            }
+            document.getElementById('live-transcript').textContent = val;
+            evaluateReading(val);
+        }
+
+        /**
+         * تطبيع الكلمات العربية للمقارنة الذكية (إزالة التشكيل وعلامات الترقيم وتوحيد الهمزات)
+         */
+        function normalizeArabicWord(word) {
+            if (!word) return '';
+            return word
+                // إزالة الحركات والتشكيل
+                .replace(/[\u064B-\u065F\u0670]/g, '')
+                // إزالة علامات الترقيم
+                .replace(/[.,،؛:!؟"«»()\-\[\]]/g, '')
+                // توحيد الألف والهمزات
+                .replace(/[أإآٱ]/g, 'ا')
+                // توحيد التاء المربوطة والهاء في نهاية الكلمة للتسامح الصوتي البسيط
+                .replace(/ة$/g, 'ه')
+                // توحيد الياء والألف المقصورة
+                .replace(/ى$/g, 'ي')
+                .trim();
+        }
+
+        /**
+         * خوارزمية حساب التشابه بين كلمتين (Levenshtein Distance) للتعامل مع أخطاء التعرف الصوتي الطفيفة
+         */
+        function calculateSimilarity(s1, s2) {
+            if (s1 === s2) return 1.0;
+            if (!s1.length || !s2.length) return 0.0;
+
+            const matrix = Array.from({ length: s1.length + 1 }, () => Array(s2.length + 1).fill(0));
+            for (let i = 0; i <= s1.length; i++) matrix[i][0] = i;
+            for (let j = 0; j <= s2.length; j++) matrix[0][j] = j;
+
+            for (let i = 1; i <= s1.length; i++) {
+                for (let j = 1; j <= s2.length; j++) {
+                    const cost = s1[i - 1] === s2[j - 1] ? 0 : 1;
+                    matrix[i][j] = Math.min(
+                        matrix[i - 1][j] + 1,
+                        matrix[i][j - 1] + 1,
+                        matrix[i - 1][j - 1] + cost
+                    );
+                }
+            }
+            const maxLen = Math.max(s1.length, s2.length);
+            return (maxLen - matrix[s1.length][s2.length]) / maxLen;
+        }
+
+        /**
+         * المحرك الرئيسي لتدقيق وتقييم قراءة الطفل وعرض النتائج
+         */
+        function evaluateReading(spokenText) {
+            const originalWords = currentStory.text.trim().split(/\s+/);
+            const spokenWordsRaw = spokenText.trim().split(/\s+/);
+            const spokenNormalized = spokenWordsRaw.map(normalizeArabicWord).filter(w => w.length > 0);
+
+            let correctCount = 0;
+            let wrongWordsList = [];
+            const wordElements = document.querySelectorAll('.word-token');
+
+            // تتبع الكلمات المقروءة لمطابقتها بالترتيب المرن
+            let searchStartIndex = 0;
+
+            originalWords.forEach((origWord, idx) => {
+                const normOrig = normalizeArabicWord(origWord);
+                const el = wordElements[idx];
+                el.classList.remove('word-correct', 'word-wrong');
+
+                // البحث عن الكلمة في نافذة قريبة من موضع القراءة أو في كامل النص المقروء
+                let matched = false;
+                for (let j = Math.max(0, searchStartIndex - 3); j < spokenNormalized.length; j++) {
+                    const sim = calculateSimilarity(normOrig, spokenNormalized[j]);
+                    if (sim >= 0.78) { // نسبة تطابق 78% فأكثر تعتبر صحيحة
+                        matched = true;
+                        if (j >= searchStartIndex) {
+                            searchStartIndex = j + 1;
+                        }
+                        break;
+                    }
+                }
+
+                if (matched) {
+                    correctCount++;
+                    el.classList.add('word-correct');
+                } else {
+                    wrongWordsList.push(origWord);
+                    el.classList.add('word-wrong');
+                }
+            });
+
+            const totalWords = originalWords.length;
+            const wrongCount = totalWords - correctCount;
+            const accuracy = Math.round((correctCount / totalWords) * 100);
+
+            // تحديد النجوم المكتسبة
+            let stars = 0;
+            if (accuracy >= 85) stars = 3;
+            else if (accuracy >= 60) stars = 2;
+            else if (accuracy >= 30) stars = 1;
+
+            // حفظ التقدم
+            const prev = userProgress[currentStory.id] || { stars: 0, accuracy: 0 };
+            if (accuracy >= prev.accuracy) {
+                userProgress[currentStory.id] = { stars, accuracy };
+                localStorage.setItem('arabic_reading_progress_v1', JSON.stringify(userProgress));
+                updateHeaderStats();
+            }
+
+            // عرض لوحة النتائج
+            displayResultsUI(totalWords, correctCount, wrongCount, accuracy, stars, wrongWordsList);
+        }
+
+        /**
+         * تحديث واجهة عرض النتائج والكلمات الخاطئة للتدريب
+         */
+        function displayResultsUI(total, correct, wrong, accuracy, stars, wrongWordsList) {
+            const panel = document.getElementById('results-panel');
+            panel.classList.remove('hidden');
+
+            document.getElementById('stat-total').textContent = total;
+            document.getElementById('stat-correct').textContent = correct;
+            document.getElementById('stat-wrong').textContent = wrong;
+
+            // النجوم
+            const starsStr = [1, 2, 3].map(i => i <= stars ? '⭐' : '☆').join('');
+            document.getElementById('earned-stars-display').textContent = starsStr;
+
+            // رسالة التشجيع
+            const banner = document.getElementById('encouragement-banner');
+            const encText = document.getElementById('encouragement-text');
+            const accText = document.getElementById('accuracy-percent-text');
+            accText.textContent = `نِسْبَةُ الدِّقَّةِ: ${accuracy}%`;
+
+            if (accuracy >= 85) {
+                banner.className = 'bg-gradient-to-l from-emerald-500 to-teal-500 text-white p-4 rounded-2xl text-center shadow';
+                encText.textContent = 'مُذْهِلٌ يَا بَطَلَ الْقِرَاءَةِ! أَدَاءٌ أُسْطُورِيٌّ! 🏆';
+                if (typeof confetti === 'function') {
+                    confetti({ particleCount: 90, spread: 70, origin: { y: 0.6 } });
+                }
+            } else if (accuracy >= 60) {
+                banner.className = 'bg-gradient-to-l from-amber-500 to-orange-500 text-white p-4 rounded-2xl text-center shadow';
+                encText.textContent = 'أَحْسَنْتَ! قِرَاءَةٌ جَيِّدَةٌ جِدًّا، تَدَرَّبْ عَلَى الْكَلِمَاتِ الْحَمْرَاءِ! 🌟';
+            } else {
+                banner.className = 'bg-gradient-to-l from-indigo-500 to-purple-600 text-white p-4 rounded-2xl text-center shadow';
+                encText.textContent = 'مُحَاوَلَةٌ جَمِيلَةٌ! اسْتَمِعْ لِلْكَلِمَاتِ وَحَاوِلْ مَرَّةً أُخْرَى! 💪';
+            }
+
+            // تعبئة قائمة الكلمات الخاطئة للتدريب الصوتي
+            const wrongListContainer = document.getElementById('wrong-words-list');
+            wrongListContainer.innerHTML = '';
+
+            if (wrongWordsList.length === 0) {
+                wrongListContainer.innerHTML = `
+                    <div class="w-full text-center py-2 text-emerald-700 font-black flex items-center justify-center gap-2">
+                        <i class="fas fa-award text-2xl text-amber-500"></i>
+                        <span>لَا تُوجَدُ أَيُّ كَلِمَاتٍ خَاطِئَةٍ! قَرَأْتَ جَمِيعَ الْكَلِمَاتِ بِإِتْقَانٍ!</span>
+                    </div>
+                `;
+            } else {
+                // إزالة التكرار مع الحفاظ على التشكيل
+                const uniqueWrong = [...new Set(wrongWordsList)];
+                uniqueWrong.forEach(word => {
+                    const btn = document.createElement('button');
+                    btn.className = 'bg-white hover:bg-rose-100 text-rose-800 border-2 border-rose-300 px-3.5 py-2 rounded-xl font-black text-base md:text-lg shadow-sm flex items-center gap-2 transition transform hover:scale-105';
+                    btn.innerHTML = `
+                        <i class="fas fa-volume-up text-rose-500 text-sm"></i>
+                        <span>${word}</span>
+                    `;
+                    btn.onclick = () => speakSingleWord(word, btn);
+                    wrongListContainer.appendChild(btn);
+                });
+            }
+
+            panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+
+        /**
+         * إعادة تعيين حالة القصة الحالية
+         */
+        function resetCurrentStory() {
+            stopRecordingIfActive();
+            finalTranscript = '';
+            document.getElementById('live-transcript').textContent = '... بانتظار صوتك الجميل يا بطل ...';
+            document.getElementById('manual-text-area').value = '';
+            document.getElementById('results-panel').classList.add('hidden');
+            document.querySelectorAll('.word-token').forEach(el => {
+                el.classList.remove('word-correct', 'word-wrong', 'word-active-speak');
+            });
+        }
+
+        /**
+         * الانتقال إلى القصة التالية
+         */
+        function nextStory() {
+            const nextId = currentStory.id < STORIES_DATA.length ? currentStory.id + 1 : 1;
+            openStory(nextId);
+        }
+    </script>
+</body>
+</html>

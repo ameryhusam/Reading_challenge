@@ -1,0 +1,195 @@
+package com.example
+
+import android.content.Context
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import com.example.data.local.AppDatabase
+import com.example.data.local.LocalPreferencesRepository
+import com.example.data.local.ReadingProgressRepository
+import com.example.data.stories.StoryLibraryRepository
+import com.example.domain.arabic.LocalArabicReadingAnalyzer
+import com.example.domain.arabic.ReadingEvaluationInput
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36])
+class ReadingDatabaseAndUiTest {
+
+    private lateinit var database: AppDatabase
+    private lateinit var repository: ReadingProgressRepository
+
+    @Before
+    fun setup() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        database = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        repository = ReadingProgressRepository(
+            database = database,
+            prefs = LocalPreferencesRepository(context),
+        )
+    }
+
+    @After
+    fun teardown() {
+        database.close()
+    }
+
+    @Test
+    fun `local student profile creation and reading session persistence works without login`() = runTest {
+        val studentId = repository.createAndSelectStudent("سَارَةُ", "🦋", 9)
+        val story = StoryLibraryRepository.getById(1)!!
+        val analyzer = LocalArabicReadingAnalyzer()
+
+        val assessment = analyzer.evaluate(
+            ReadingEvaluationInput(
+                story = story,
+                spokenTranscript = story.vocalizedText,
+                elapsedSeconds = 60,
+                durationModeSeconds = 60,
+                previousBestWpm = 0,
+                previousBestAccuracy = 0,
+                completedSessionsCount = 0,
+                alreadyUnlockedBadgeIds = emptySet(),
+            ),
+        )
+
+        repository.saveAssessmentResult(studentId, assessment)
+
+        val savedStudent = repository.observeStudent(studentId).first()
+        val sessions = repository.observeSessions(studentId).first()
+        val badges = repository.observeUnlockedBadgeIds(studentId).first()
+
+        assertEquals("سَارَةُ", savedStudent?.name)
+        assertTrue((savedStudent?.totalPoints ?: 0) > 0)
+        assertEquals(1, sessions.size)
+        assertEquals(story.wordCount, sessions.first().wpm)
+        assertTrue(sessions.first().readingDateIso.isNotBlank())
+        assertTrue("dual_master" in badges)
+    }
+
+    @Test
+    fun `story library has over 30 vocalized stories and level 2 and 3 have over 60 words`() {
+        val stories = StoryLibraryRepository.allStories
+        assertTrue("Expected > 30 stories, got ${stories.size}", stories.size > 30)
+        assertEquals(32, stories.size)
+        val level2And3 = stories.filter { it.difficulty.levelNumber >= 2 }
+        assertTrue(level2And3.isNotEmpty())
+        assertTrue(
+            "Every Level 2 and 3 story should have > 60 words",
+            level2And3.all { it.wordCount > 60 },
+        )
+    }
+
+    @Test
+    fun `updating audited assessment updates existing session without duplicating points`() = runTest {
+        val studentId = repository.createAndSelectStudent("زِيَادٌ", "🦁", 8)
+        val story = StoryLibraryRepository.getById(1)!!
+        val analyzer = LocalArabicReadingAnalyzer()
+
+        val initial = analyzer.evaluate(
+            ReadingEvaluationInput(
+                story = story,
+                spokenTranscript = story.vocalizedText,
+                elapsedSeconds = 60,
+                durationModeSeconds = 60,
+                previousBestWpm = 0,
+                previousBestAccuracy = 0,
+                completedSessionsCount = 0,
+                alreadyUnlockedBadgeIds = emptySet(),
+            ),
+        )
+        val sessionId = repository.saveAssessmentResult(studentId, initial)
+
+        val audited = analyzer.evaluate(
+            ReadingEvaluationInput(
+                story = story,
+                spokenTranscript = story.vocalizedText,
+                elapsedSeconds = 60,
+                durationModeSeconds = 60,
+                previousBestWpm = 0,
+                previousBestAccuracy = 0,
+                completedSessionsCount = 0,
+                alreadyUnlockedBadgeIds = emptySet(),
+                manualErrorOverrides = mapOf(1 to com.example.domain.model.ErrorCategory.HARAKAT),
+            ),
+        )
+        repository.updateAuditedAssessmentResult(sessionId, studentId, audited)
+
+        val sessions = repository.observeSessions(studentId).first()
+        val student = repository.observeStudent(studentId).first()
+        val errors = repository.observeRecentErrors(studentId).first()
+
+        assertEquals(1, sessions.size)
+        assertEquals(audited.pointsEarned, student?.totalPoints)
+        assertEquals(1, sessions.first().wrongWords)
+        assertEquals(1, errors.size)
+    }
+
+    @Test
+    fun `room migrations 1 to 2 to 3 upgrade schema cleanly`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val dbName = "migration_test_${System.currentTimeMillis()}.db"
+        val factory = androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory()
+        val helper = factory.create(
+            androidx.sqlite.db.SupportSQLiteOpenHelper.Configuration.builder(context)
+                .name(dbName)
+                .callback(
+                    object : androidx.sqlite.db.SupportSQLiteOpenHelper.Callback(1) {
+                        override fun onCreate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                            db.execSQL(
+                                """
+                                CREATE TABLE reading_sessions (
+                                    id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                                    studentId INTEGER NOT NULL,
+                                    storyId INTEGER NOT NULL,
+                                    storyTitle TEXT NOT NULL,
+                                    durationModeSeconds INTEGER NOT NULL,
+                                    elapsedSeconds INTEGER NOT NULL,
+                                    totalWords INTEGER NOT NULL,
+                                    correctWords INTEGER NOT NULL,
+                                    wrongWords INTEGER NOT NULL,
+                                    wpm INTEGER NOT NULL,
+                                    accuracyPercent INTEGER NOT NULL,
+                                    pointsEarned INTEGER NOT NULL,
+                                    starsEarned INTEGER NOT NULL,
+                                    improvedOverPrevious INTEGER NOT NULL,
+                                    recordingPath TEXT,
+                                    timestamp INTEGER NOT NULL
+                                )
+                                """.trimIndent(),
+                            )
+                        }
+
+                        override fun onUpgrade(
+                            db: androidx.sqlite.db.SupportSQLiteDatabase,
+                            oldVersion: Int,
+                            newVersion: Int,
+                        ) = Unit
+                    },
+                )
+                .build(),
+        )
+        val db = helper.writableDatabase
+        AppDatabase.MIGRATION_1_2.migrate(db)
+        AppDatabase.MIGRATION_2_3.migrate(db)
+
+        db.query("SELECT storyLevel, readingDateIso FROM reading_sessions").use { cursor ->
+            assertEquals(2, cursor.columnCount)
+        }
+        db.query("SELECT name FROM sqlite_master WHERE type='table' AND name='balloon_sessions'").use { cursor ->
+            assertTrue(cursor.moveToFirst())
+        }
+        helper.close()
+        context.deleteDatabase(dbName)
+    }
+}

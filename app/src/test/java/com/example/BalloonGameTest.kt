@@ -1,0 +1,150 @@
+package com.example
+
+import android.app.Application
+import android.content.Context
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import com.example.data.local.AppDatabase
+import com.example.data.local.LocalPreferencesRepository
+import com.example.data.local.ReadingProgressRepository
+import com.example.domain.model.ActiveBalloon
+import com.example.domain.model.BalloonCategory
+import com.example.domain.model.BalloonColorStyle
+import com.example.domain.model.BalloonDuration
+import com.example.domain.model.BalloonRoundSummary
+import com.example.domain.model.BalloonSpeed
+import com.example.domain.model.BalloonWordEntry
+import com.example.domain.model.BalloonWordMatcher
+import com.example.domain.model.WordBalloonBank
+import com.example.ui.viewmodel.BalloonViewModel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36])
+class BalloonGameTest {
+
+    private lateinit var database: AppDatabase
+    private lateinit var repository: ReadingProgressRepository
+
+    @Before
+    fun setup() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        database = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        repository = ReadingProgressRepository(
+            database = database,
+            prefs = LocalPreferencesRepository(context),
+        )
+    }
+
+    @After
+    fun teardown() {
+        database.close()
+    }
+
+    @Test
+    fun `word balloon bank provides vocalized words for all categories`() {
+        assertTrue(WordBalloonBank.allWords.size >= 60)
+        val dualWords = WordBalloonBank.wordsForCategory(BalloonCategory.DUAL_FORM)
+        assertTrue(dualWords.isNotEmpty())
+        assertTrue(dualWords.all { it.isDualForm })
+    }
+
+    @Test
+    fun `balloon matcher pops exact spoken word and rejects dual ending mismatch`() {
+        val dualEntry = BalloonWordEntry(
+            vocalizedWord = "صَدِيقَيْنِ",
+            normalizedWord = "صديقين",
+            category = BalloonCategory.DUAL_FORM,
+            isDualForm = true,
+        )
+        assertFalse(BalloonWordMatcher.matches(dualEntry, "صديق"))
+        assertFalse(BalloonWordMatcher.matches(dualEntry, "صديقان"))
+        assertTrue(BalloonWordMatcher.matches(dualEntry, "صديقين"))
+
+        val active = listOf(
+            ActiveBalloon(
+                id = 1L,
+                word = dualEntry,
+                xFraction = 0.3f,
+                yFraction = 0.5f,
+                speedPerSec = 0.12f,
+                swayPhase = 0f,
+                colorStyle = BalloonColorStyle.ROYAL_BLUE,
+            ),
+        )
+        val matched = BalloonWordMatcher.findMatches(active, listOf("صديقين"))
+        assertEquals(listOf(1L), matched)
+    }
+
+    @Test
+    fun `balloon viewModel spawns multiple balloons and pops balloon when spoken`() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val viewModel = BalloonViewModel(app)
+
+        viewModel.selectCategory(BalloonCategory.DUAL_FORM)
+        viewModel.selectDuration(BalloonDuration.THIRTY_SECONDS)
+        viewModel.startGame(enableSpeech = false)
+
+        val initialState = viewModel.uiState.value
+        assertTrue(initialState.isPlaying)
+        assertEquals(30, initialState.remainingSeconds)
+        assertTrue("Expected >= 2 concurrent balloons", initialState.activeBalloons.size >= 2)
+
+        val targetWord = initialState.activeBalloons.first().word.normalizedWord
+        viewModel.processSpokenText("", targetWord)
+
+        val afterPop = viewModel.uiState.value
+        assertEquals(1, afterPop.poppedCount)
+        assertTrue(afterPop.livePoints > 0)
+        assertTrue(afterPop.activeBalloons.any { it.isPopped })
+
+        viewModel.stopGame()
+        val stopped = viewModel.uiState.value
+        assertFalse(stopped.isPlaying)
+        assertNotNull(stopped.roundSummary)
+        assertEquals(1, stopped.roundSummary?.poppedWordsCount)
+    }
+
+    @Test
+    fun `balloon sessions persist separately from story reading sessions`() = runTest {
+        val studentId = repository.createAndSelectStudent("مَرْيَمُ", "🦋", 9)
+
+        val summary = BalloonRoundSummary(
+            category = BalloonCategory.SHADDAH_TANWEEN,
+            speed = BalloonSpeed.MEDIUM,
+            durationSeconds = 60,
+            elapsedSeconds = 60,
+            poppedWordsCount = 18,
+            missedWordsCount = 2,
+            wordsPerMinute = 18,
+            accuracyPercent = 90,
+            pointsEarned = 245,
+            poppedWords = listOf("تُفَّاحًا", "مُعَلِّمٌ"),
+            missedWords = listOf("صَبَاحًا"),
+        )
+
+        repository.saveBalloonSession(studentId, summary)
+
+        val balloonSessions = repository.observeBalloonSessions(studentId).first()
+        val storySessions = repository.observeSessions(studentId).first()
+        val student = repository.observeStudent(studentId).first()
+
+        assertEquals(1, balloonSessions.size)
+        assertEquals(18, balloonSessions.first().poppedWordsCount)
+        assertEquals(0, storySessions.size)
+        assertEquals(245, student?.totalPoints)
+    }
+}

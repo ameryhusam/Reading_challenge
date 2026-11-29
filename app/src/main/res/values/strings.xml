@@ -1,0 +1,17 @@
+<resources>
+    <string name="app_name">تحدي القراءة</string>
+    <string name="app_subtitle">اقرأ بالتشكيل، تسابق مع الزمن، واكسب النجوم</string>
+    <string name="tab_library">المكتبة</string>
+    <string name="tab_competition">المسابقة</string>
+    <string name="tab_progress">إنجازاتي</string>
+    <string name="tab_balloons">البالونات</string>
+    <string name="mic_permission_required">يحتاج التطبيق إلى إذن الميكروفون للاستماع إلى قراءتك وتقييمها.</string>
+    <string name="grant_mic_permission">السماح بالميكروفون</string>
+    <string name="start_reading_btn">ابدأ التحدي</string>
+    <string name="finish_reading_btn">أنهيت القراءة</string>
+    <string name="listen_story_btn">اسمع القصة</string>
+    <string name="listen_recording_btn">استمع لتسجيلك</string>
+    <string name="stop_playback_btn">إيقاف الصوت</string>
+    <string name="word_numbering_label">ترقيم الكلمات</string>
+    <string name="manual_eval_label">تقييم نصي للتجربة</string>
+</resources>

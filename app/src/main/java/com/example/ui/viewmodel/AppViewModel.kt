@@ -1,0 +1,149 @@
+package com.example.ui.viewmodel
+
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.example.data.local.AppDatabase
+import com.example.data.local.BalloonSessionEntity
+import com.example.data.local.LocalPreferencesRepository
+import com.example.data.local.ReadingProgressRepository
+import com.example.data.local.ReadingSessionEntity
+import com.example.data.local.StoryBestProgress
+import com.example.data.local.StudentProfileEntity
+import com.example.data.local.WordErrorLogEntity
+import com.example.data.stories.StoryLibraryRepository
+import com.example.domain.model.ErrorCategory
+import com.example.domain.model.Story
+import com.example.domain.model.StoryDifficulty
+import com.example.domain.model.StoryFocus
+import com.example.domain.model.StoryLength
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+data class LibraryFilterState(
+    val selectedFocus: StoryFocus? = null,
+    val selectedDifficulty: StoryDifficulty? = null,
+    val selectedLength: StoryLength? = null,
+)
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class AppViewModel(application: Application) : AndroidViewModel(application) {
+
+    val repository: ReadingProgressRepository = ReadingProgressRepository(
+        database = AppDatabase.getInstance(application),
+        prefs = LocalPreferencesRepository(application),
+    )
+
+    private val _filterState = MutableStateFlow(LibraryFilterState())
+    val filterState: StateFlow<LibraryFilterState> = _filterState.asStateFlow()
+
+    val allStudents: StateFlow<List<StudentProfileEntity>> = repository.allStudents
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val activeStudentId: StateFlow<Long?> = repository.activeStudentId
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
+    val activeStudent: StateFlow<StudentProfileEntity?> = repository.activeStudentId
+        .filterNotNull()
+        .flatMapLatest { id -> repository.observeStudent(id) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
+    val sessions: StateFlow<List<ReadingSessionEntity>> = repository.activeStudentId
+        .filterNotNull()
+        .flatMapLatest { id -> repository.observeSessions(id) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val balloonSessions: StateFlow<List<BalloonSessionEntity>> = repository.activeStudentId
+        .filterNotNull()
+        .flatMapLatest { id -> repository.observeBalloonSessions(id) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val storyBestMap: StateFlow<Map<Int, StoryBestProgress>> = repository.activeStudentId
+        .filterNotNull()
+        .flatMapLatest { id -> repository.observeStoryBestMap(id) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
+
+    val errorBreakdown: StateFlow<Map<ErrorCategory, Int>> = repository.activeStudentId
+        .filterNotNull()
+        .flatMapLatest { id -> repository.observeErrorBreakdown(id) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
+
+    val recentErrors: StateFlow<List<WordErrorLogEntity>> = repository.activeStudentId
+        .filterNotNull()
+        .flatMapLatest { id -> repository.observeRecentErrors(id) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val unlockedBadgeIds: StateFlow<Set<String>> = repository.activeStudentId
+        .filterNotNull()
+        .flatMapLatest { id -> repository.observeUnlockedBadgeIds(id) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptySet())
+
+    val showWordNumbers: StateFlow<Boolean> = repository.showWordNumbers
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), true)
+
+    val fontSizeSp: StateFlow<Int> = repository.fontSizeSp
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 24)
+
+    val filteredStories: StateFlow<List<Story>> = combine(_filterState) { (filter) ->
+        StoryLibraryRepository.allStories.filter { story ->
+            val matchFocus = filter.selectedFocus == null || story.focus == filter.selectedFocus
+            val matchDiff = filter.selectedDifficulty == null || story.difficulty == filter.selectedDifficulty
+            val matchLen = filter.selectedLength == null || story.length == filter.selectedLength
+            matchFocus && matchDiff && matchLen
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), StoryLibraryRepository.allStories)
+
+    init {
+        viewModelScope.launch {
+            repository.ensureDefaultStudent()
+        }
+    }
+
+    fun setFocusFilter(focus: StoryFocus?) {
+        _filterState.value = _filterState.value.copy(selectedFocus = focus)
+    }
+
+    fun setDifficultyFilter(difficulty: StoryDifficulty?) {
+        _filterState.value = _filterState.value.copy(selectedDifficulty = difficulty)
+    }
+
+    fun setLengthFilter(length: StoryLength?) {
+        _filterState.value = _filterState.value.copy(selectedLength = length)
+    }
+
+    fun clearFilters() {
+        _filterState.value = LibraryFilterState()
+    }
+
+    fun selectStudent(studentId: Long) {
+        viewModelScope.launch {
+            repository.selectStudent(studentId)
+        }
+    }
+
+    fun createStudent(name: String, avatarEmoji: String, age: Int) {
+        viewModelScope.launch {
+            repository.createAndSelectStudent(name, avatarEmoji, age)
+        }
+    }
+
+    fun setShowWordNumbers(show: Boolean) {
+        viewModelScope.launch {
+            repository.setShowWordNumbers(show)
+        }
+    }
+
+    fun adjustFontSize(delta: Int) {
+        viewModelScope.launch {
+            repository.setFontSizeSp(fontSizeSp.value + delta)
+        }
+    }
+}

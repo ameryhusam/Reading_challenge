@@ -1,0 +1,287 @@
+package com.example.data.local
+
+import androidx.room.withTransaction
+import com.example.domain.model.BalloonRoundSummary
+import com.example.domain.model.ErrorCategory
+import com.example.domain.model.ReadingAssessmentResult
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import kotlin.math.max
+
+data class StoryBestProgress(
+    val storyId: Int,
+    val bestStars: Int,
+    val bestAccuracy: Int,
+    val bestWpm: Int,
+    val attemptsCount: Int,
+)
+
+class ReadingProgressRepository(
+    private val database: AppDatabase,
+    private val prefs: LocalPreferencesRepository,
+) {
+    private val studentDao = database.studentDao()
+    private val sessionDao = database.sessionDao()
+    private val wordErrorDao = database.wordErrorDao()
+    private val badgeDao = database.badgeDao()
+    private val balloonSessionDao = database.balloonSessionDao()
+
+    val allStudents: Flow<List<StudentProfileEntity>> = studentDao.observeAllStudents()
+    val activeStudentId: Flow<Long?> = prefs.activeStudentId
+    val showWordNumbers: Flow<Boolean> = prefs.showWordNumbers
+    val fontSizeSp: Flow<Int> = prefs.fontSizeSp
+
+    fun observeStudent(studentId: Long): Flow<StudentProfileEntity?> =
+        studentDao.observeStudentById(studentId)
+
+    fun observeSessions(studentId: Long): Flow<List<ReadingSessionEntity>> =
+        sessionDao.observeSessionsForStudent(studentId)
+
+    fun observeStoryBestMap(studentId: Long): Flow<Map<Int, StoryBestProgress>> =
+        sessionDao.observeSessionsForStudent(studentId).map { sessions ->
+            sessions.groupBy { it.storyId }.mapValues { (storyId, list) ->
+                StoryBestProgress(
+                    storyId = storyId,
+                    bestStars = list.maxOf { it.starsEarned },
+                    bestAccuracy = list.maxOf { it.accuracyPercent },
+                    bestWpm = list.maxOf { it.wpm },
+                    attemptsCount = list.size,
+                )
+            }
+        }
+
+    fun observeErrorBreakdown(studentId: Long): Flow<Map<ErrorCategory, Int>> =
+        wordErrorDao.observeErrorBreakdown(studentId).map { rows ->
+            rows.mapNotNull { row ->
+                runCatching { ErrorCategory.valueOf(row.errorCategory) }.getOrNull()?.let { it to row.count }
+            }.toMap()
+        }
+
+    fun observeRecentErrors(studentId: Long): Flow<List<WordErrorLogEntity>> =
+        wordErrorDao.observeRecentErrors(studentId)
+
+    fun observeUnlockedBadgeIds(studentId: Long): Flow<Set<String>> =
+        badgeDao.observeBadgesForStudent(studentId).map { list -> list.map { it.badgeId }.toSet() }
+
+    suspend fun ensureDefaultStudent(): Long {
+        val existing = studentDao.getFirstStudent()
+        if (existing != null) {
+            prefs.setActiveStudentId(existing.id)
+            return existing.id
+        }
+        val defaultId = studentDao.insertStudent(
+            StudentProfileEntity(
+                name = "بَطَلُ الْقِرَاءَةِ",
+                avatarEmoji = "🦁",
+                age = 9,
+            ),
+        )
+        prefs.setActiveStudentId(defaultId)
+        return defaultId
+    }
+
+    suspend fun createAndSelectStudent(name: String, avatarEmoji: String, age: Int): Long {
+        val trimmed = name.trim().ifEmpty { "قَارِئٌ جَدِيدٌ" }
+        val newId = studentDao.insertStudent(
+            StudentProfileEntity(
+                name = trimmed,
+                avatarEmoji = avatarEmoji,
+                age = age.coerceIn(7, 12),
+            ),
+        )
+        prefs.setActiveStudentId(newId)
+        return newId
+    }
+
+    suspend fun selectStudent(studentId: Long) {
+        prefs.setActiveStudentId(studentId)
+    }
+
+    suspend fun setShowWordNumbers(show: Boolean) = prefs.setShowWordNumbers(show)
+
+    suspend fun setFontSizeSp(sizeSp: Int) = prefs.setFontSizeSp(sizeSp)
+
+    suspend fun getPreviousBestForStory(studentId: Long, storyId: Int): Pair<Int, Int> {
+        val sessions = sessionDao.getSessionsForStory(studentId, storyId)
+        if (sessions.isEmpty()) return 0 to 0
+        return sessions.maxOf { it.wpm } to sessions.maxOf { it.accuracyPercent }
+    }
+
+    suspend fun getCompletedSessionsCount(studentId: Long): Int =
+        sessionDao.getSessionCount(studentId)
+
+    suspend fun getUnlockedBadgeIdsSnapshot(studentId: Long): Set<String> =
+        badgeDao.getUnlockedBadgeIds(studentId).toSet()
+
+    suspend fun saveAssessmentResult(studentId: Long, result: ReadingAssessmentResult): Long {
+        return database.withTransaction {
+            val student = studentDao.getStudentById(studentId)
+                ?: throw IllegalStateException("Student profile not found: $studentId")
+
+            val previousBestStars = sessionDao.getSessionsForStory(studentId, result.storyId)
+                .maxOfOrNull { it.starsEarned } ?: 0
+            val starGain = max(0, result.starsEarned - previousBestStars)
+
+            val storyLevel = com.example.data.stories.StoryLibraryRepository.getById(result.storyId)
+                ?.difficulty?.levelNumber ?: 1
+            val readingDateIso = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US)
+                .format(java.util.Date())
+
+            val sessionId = sessionDao.insertSession(
+                ReadingSessionEntity(
+                    studentId = studentId,
+                    storyId = result.storyId,
+                    storyTitle = result.storyTitle,
+                    durationModeSeconds = result.durationModeSeconds,
+                    elapsedSeconds = result.elapsedSeconds,
+                    totalWords = result.totalStoryWords,
+                    correctWords = result.correctWordsCount,
+                    wrongWords = result.wrongWordsCount,
+                    wpm = result.wpm,
+                    accuracyPercent = result.accuracyPercent,
+                    pointsEarned = result.pointsEarned,
+                    starsEarned = result.starsEarned,
+                    improvedOverPrevious = result.improvedOverPrevious,
+                    recordingPath = result.recordingFilePath,
+                    storyLevel = storyLevel,
+                    readingDateIso = readingDateIso,
+                ),
+            )
+
+            val errorEntities = result.wordEvaluations
+                .filter { !it.isCorrect && it.errorCategory != null }
+                .map { eval ->
+                    WordErrorLogEntity(
+                        sessionId = sessionId,
+                        studentId = studentId,
+                        storyId = result.storyId,
+                        wordIndex = eval.token.index1Based,
+                        vocalizedWord = eval.token.rawWord,
+                        errorCategory = eval.errorCategory!!.name,
+                    )
+                }
+            if (errorEntities.isNotEmpty()) {
+                wordErrorDao.insertAll(errorEntities)
+            }
+
+            if (result.unlockedBadges.isNotEmpty()) {
+                badgeDao.insertBadges(
+                    result.unlockedBadges.map { badge ->
+                        UnlockedBadgeEntity(
+                            studentId = studentId,
+                            badgeId = badge.id,
+                        )
+                    },
+                )
+            }
+
+            studentDao.updateStudent(
+                student.copy(
+                    totalPoints = student.totalPoints + result.pointsEarned,
+                    totalStars = student.totalStars + starGain,
+                    bestWpm = max(student.bestWpm, result.wpm),
+                ),
+            )
+
+            sessionId
+        }
+    }
+
+    suspend fun updateAuditedAssessmentResult(
+        sessionId: Long,
+        studentId: Long,
+        result: ReadingAssessmentResult,
+    ): Long {
+        return database.withTransaction {
+            val existing = sessionDao.getSessionById(sessionId)
+                ?: return@withTransaction saveAssessmentResult(studentId, result)
+            val student = studentDao.getStudentById(studentId)
+                ?: throw IllegalStateException("Student profile not found: $studentId")
+
+            val pointsDelta = result.pointsEarned - existing.pointsEarned
+            sessionDao.updateSession(
+                existing.copy(
+                    correctWords = result.correctWordsCount,
+                    wrongWords = result.wrongWordsCount,
+                    wpm = result.wpm,
+                    accuracyPercent = result.accuracyPercent,
+                    pointsEarned = result.pointsEarned,
+                    starsEarned = result.starsEarned,
+                    improvedOverPrevious = result.improvedOverPrevious,
+                ),
+            )
+
+            wordErrorDao.deleteErrorsForSession(sessionId)
+            val updatedErrors = result.wordEvaluations
+                .filter { !it.isCorrect && it.errorCategory != null }
+                .map { eval ->
+                    WordErrorLogEntity(
+                        sessionId = sessionId,
+                        studentId = studentId,
+                        storyId = result.storyId,
+                        wordIndex = eval.token.index1Based,
+                        vocalizedWord = eval.token.rawWord,
+                        errorCategory = eval.errorCategory!!.name,
+                    )
+                }
+            if (updatedErrors.isNotEmpty()) {
+                wordErrorDao.insertAll(updatedErrors)
+            }
+
+            if (result.unlockedBadges.isNotEmpty()) {
+                badgeDao.insertBadges(
+                    result.unlockedBadges.map { badge ->
+                        UnlockedBadgeEntity(
+                            studentId = studentId,
+                            badgeId = badge.id,
+                        )
+                    },
+                )
+            }
+
+            val recalculatedBestWpm = sessionDao.getBestWpm(studentId) ?: result.wpm
+            studentDao.updateStudent(
+                student.copy(
+                    totalPoints = max(0, student.totalPoints + pointsDelta),
+                    bestWpm = recalculatedBestWpm,
+                ),
+            )
+            sessionId
+        }
+    }
+
+    fun observeBalloonSessions(studentId: Long): Flow<List<BalloonSessionEntity>> =
+        balloonSessionDao.observeBalloonSessions(studentId)
+
+    suspend fun saveBalloonSession(studentId: Long, summary: BalloonRoundSummary): Long {
+        return database.withTransaction {
+            val student = studentDao.getStudentById(studentId)
+                ?: throw IllegalStateException("Student profile not found: $studentId")
+
+            val dateIso = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US)
+                .format(java.util.Date())
+
+            val id = balloonSessionDao.insertBalloonSession(
+                BalloonSessionEntity(
+                    studentId = studentId,
+                    categoryName = summary.category.name,
+                    speedName = summary.speed.name,
+                    durationSeconds = summary.durationSeconds,
+                    elapsedSeconds = summary.elapsedSeconds,
+                    poppedWordsCount = summary.poppedWordsCount,
+                    missedWordsCount = summary.missedWordsCount,
+                    wordsPerMinute = summary.wordsPerMinute,
+                    pointsEarned = summary.pointsEarned,
+                    sessionDateIso = dateIso,
+                ),
+            )
+
+            studentDao.updateStudent(
+                student.copy(
+                    totalPoints = student.totalPoints + summary.pointsEarned,
+                ),
+            )
+            id
+        }
+    }
+}
