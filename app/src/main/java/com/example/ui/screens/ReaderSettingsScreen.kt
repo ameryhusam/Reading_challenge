@@ -1,6 +1,8 @@
 package com.example.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -24,8 +26,16 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.domain.model.CompetitionDuration
+import com.example.domain.model.BalloonCategory
+import com.example.domain.model.BalloonDifficulty
+import com.example.domain.model.BalloonDuration
+import com.example.domain.model.BalloonFontStyle
+import com.example.domain.model.BalloonSpeed
+import com.example.domain.model.StoryDifficulty
 import com.example.ui.viewmodel.ListeningEngineMode
+import com.example.ui.viewmodel.BalloonUiState
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ReaderSettingsScreen(
     showWordNumbers: Boolean,
@@ -34,12 +44,21 @@ fun ReaderSettingsScreen(
     engineMode: ListeningEngineMode,
     preferOfflineSpeech: Boolean,
     liveColoringEnabled: Boolean,
+    balloonUiState: BalloonUiState,
     onToggleWordNumbers: (Boolean) -> Unit,
     onAdjustFontSize: (Int) -> Unit,
     onSelectDuration: (Int) -> Unit,
     onSelectEngineMode: (ListeningEngineMode) -> Unit,
     onTogglePreferOffline: (Boolean) -> Unit,
     onToggleLiveColoring: (Boolean) -> Unit,
+    onSelectBalloonCategory: (BalloonCategory) -> Unit,
+    onSelectBalloonSpeed: (BalloonSpeed) -> Unit,
+    onSelectBalloonDuration: (BalloonDuration) -> Unit,
+    onSelectBalloonDifficulty: (BalloonDifficulty) -> Unit,
+    onSelectBalloonLevel: (StoryDifficulty) -> Unit,
+    onSelectBalloonFontStyle: (BalloonFontStyle) -> Unit,
+    onAdjustBalloonFontSize: (Int) -> Unit,
+    onToggleBalloonOffline: (Boolean) -> Unit,
 ) {
     Column(
         modifier = Modifier
@@ -111,6 +130,100 @@ fun ReaderSettingsScreen(
                 checked = liveColoringEnabled,
                 onCheckedChange = onToggleLiveColoring,
                 tag = "setting_live_coloring",
+            )
+        }
+
+        SettingsCard(title = "إعدادات لعبة البالونات") {
+            Text("مستوى الكلمات", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Text("يحدد طول الكلمات التي تظهر في اللعبة.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                StoryDifficulty.entries.forEach { level ->
+                    FilterChip(
+                        selected = balloonUiState.selectedLevel == level,
+                        onClick = { onSelectBalloonLevel(level) },
+                        label = { Text(level.labelAr) },
+                        modifier = Modifier.testTag("balloon_setting_level_${level.name}"),
+                    )
+                }
+            }
+
+            Text("درجة التحدي", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Text("تتحكم في عدد البالونات وتتابع ظهورها، ولا تغيّر سرعة صعودها.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                BalloonDifficulty.entries.forEach { difficulty ->
+                    FilterChip(
+                        selected = balloonUiState.selectedDifficulty == difficulty,
+                        onClick = { onSelectBalloonDifficulty(difficulty) },
+                        label = { Text(difficulty.labelAr) },
+                        modifier = Modifier.testTag("balloon_setting_difficulty_${difficulty.name}"),
+                    )
+                }
+            }
+
+            Text("نوع الكلمات", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                BalloonCategory.entries.forEach { category ->
+                    FilterChip(
+                        selected = balloonUiState.selectedCategory == category,
+                        onClick = { onSelectBalloonCategory(category) },
+                        label = { Text(category.labelAr) },
+                        modifier = Modifier.testTag("balloon_setting_category_${category.name}"),
+                    )
+                }
+            }
+            Text(balloonUiState.selectedCategory.descriptionAr, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+
+            Text("سرعة صعود البالونات", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                BalloonSpeed.entries.forEach { speed ->
+                    FilterChip(
+                        selected = balloonUiState.selectedSpeed == speed,
+                        onClick = { onSelectBalloonSpeed(speed) },
+                        label = { Text("${speed.emoji} ${speed.labelAr}") },
+                        modifier = Modifier.testTag("balloon_setting_speed_${speed.name}"),
+                    )
+                }
+            }
+
+            Text("مدة الجولة", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                BalloonDuration.entries.forEach { duration ->
+                    FilterChip(
+                        selected = balloonUiState.selectedDuration == duration,
+                        onClick = { onSelectBalloonDuration(duration) },
+                        label = { Text(duration.labelAr) },
+                        modifier = Modifier.testTag("balloon_setting_duration_${duration.seconds}"),
+                    )
+                }
+            }
+
+            Text("نوع الخط", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                BalloonFontStyle.entries.forEach { style ->
+                    FilterChip(
+                        selected = balloonUiState.balloonFontStyle == style,
+                        onClick = { onSelectBalloonFontStyle(style) },
+                        label = { Text(style.labelAr) },
+                        modifier = Modifier.testTag("balloon_setting_font_${style.name}"),
+                    )
+                }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("حجم خط الكلمات", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                IconButton(onClick = { onAdjustBalloonFontSize(-2) }, modifier = Modifier.testTag("balloon_setting_font_decrease")) {
+                    Text("−", fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                }
+                Text("${balloonUiState.balloonFontSizeSp} sp", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                IconButton(onClick = { onAdjustBalloonFontSize(2) }, modifier = Modifier.testTag("balloon_setting_font_increase")) {
+                    Text("+", fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+
+            SettingSwitchRow(
+                title = "استخدام التعرف الصوتي دون إنترنت في اللعبة",
+                checked = balloonUiState.preferOfflineSpeech,
+                onCheckedChange = onToggleBalloonOffline,
+                tag = "balloon_setting_offline",
             )
         }
     }
