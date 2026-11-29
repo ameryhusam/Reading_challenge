@@ -20,10 +20,12 @@ import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.outlined.BubbleChart
 import androidx.compose.material.icons.outlined.EmojiEvents
 import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material.icons.outlined.Speed
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -68,6 +70,7 @@ const val ROUTE_LIBRARY = "library"
 const val ROUTE_COMPETITION = "competition"
 const val ROUTE_BALLOONS = "balloons"
 const val ROUTE_PROGRESS = "progress"
+const val ROUTE_SETTINGS = "settings"
 const val ROUTE_READER = "reader/{storyId}?duration={duration}"
 
 private data class TopTabItem(
@@ -107,6 +110,13 @@ private val TOP_TABS = listOf(
         unselectedIcon = Icons.Outlined.EmojiEvents,
         testTag = "nav_progress",
     ),
+    TopTabItem(
+        route = ROUTE_SETTINGS,
+        label = "الإعدادات",
+        selectedIcon = Icons.Filled.Settings,
+        unselectedIcon = Icons.Outlined.Settings,
+        testTag = "nav_settings",
+    ),
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -140,6 +150,10 @@ fun MainAppScreen(
     val unlockedBadgeIds by appViewModel.unlockedBadgeIds.collectAsStateWithLifecycle()
     val showWordNumbers by appViewModel.showWordNumbers.collectAsStateWithLifecycle()
     val fontSizeSp by appViewModel.fontSizeSp.collectAsStateWithLifecycle()
+    val defaultDurationSeconds by appViewModel.defaultDurationSeconds.collectAsStateWithLifecycle()
+    val engineMode by appViewModel.engineMode.collectAsStateWithLifecycle()
+    val preferOfflineSpeech by appViewModel.preferOfflineSpeech.collectAsStateWithLifecycle()
+    val liveColoringEnabled by appViewModel.liveColoringEnabled.collectAsStateWithLifecycle()
     val allStories by appViewModel.allStories.collectAsStateWithLifecycle()
     val selectedReadingLevel = runCatching { com.example.domain.model.StoryDifficulty.valueOf(activeStudent?.readingLevel ?: "BEGINNER") }
         .getOrDefault(com.example.domain.model.StoryDifficulty.BEGINNER)
@@ -372,6 +386,23 @@ fun MainAppScreen(
                             )
                         }
 
+                        composable(ROUTE_SETTINGS) {
+                            ReaderSettingsScreen(
+                                showWordNumbers = showWordNumbers,
+                                fontSizeSp = fontSizeSp,
+                                defaultDurationSeconds = defaultDurationSeconds,
+                                engineMode = engineMode,
+                                preferOfflineSpeech = preferOfflineSpeech,
+                                liveColoringEnabled = liveColoringEnabled,
+                                onToggleWordNumbers = appViewModel::setShowWordNumbers,
+                                onAdjustFontSize = appViewModel::adjustFontSize,
+                                onSelectDuration = appViewModel::setDefaultDurationSeconds,
+                                onSelectEngineMode = appViewModel::setEngineMode,
+                                onTogglePreferOffline = appViewModel::setPreferOfflineSpeech,
+                                onToggleLiveColoring = appViewModel::setLiveColoringEnabled,
+                            )
+                        }
+
                         composable(
                             route = ROUTE_READER,
                             arguments = listOf(
@@ -396,12 +427,6 @@ fun MainAppScreen(
                                 uiState = compState,
                                 showWordNumbers = showWordNumbers,
                                 fontSizeSp = fontSizeSp,
-                                onToggleWordNumbers = appViewModel::setShowWordNumbers,
-                                onAdjustFontSize = appViewModel::adjustFontSize,
-                                onSelectDuration = competitionViewModel::selectDuration,
-                                onSelectEngineMode = competitionViewModel::setEngineMode,
-                                onTogglePreferOffline = competitionViewModel::setPreferOfflineSpeech,
-                                onToggleLiveColoring = competitionViewModel::setLiveColoringEnabled,
                                 onStartChallenge = competitionViewModel::startReadingChallenge,
                                 onFinishChallenge = competitionViewModel::finishAndEvaluateReading,
                                 onEvaluateManualText = { text -> competitionViewModel.evaluateManualTranscript(text) },
