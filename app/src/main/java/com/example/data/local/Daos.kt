@@ -104,6 +104,12 @@ interface CustomStoryDao {
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertCustomStory(story: CustomStoryEntity): Long
+
+    @Update
+    suspend fun updateCustomStory(story: CustomStoryEntity)
+
+    @Query("DELETE FROM custom_stories WHERE id = :storyId")
+    suspend fun deleteCustomStory(storyId: Long)
 }
 
 
