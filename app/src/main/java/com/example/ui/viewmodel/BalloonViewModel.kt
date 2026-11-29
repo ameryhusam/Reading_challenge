@@ -122,7 +122,10 @@ class BalloonViewModel(application: Application) : AndroidViewModel(application)
             }
         }
         speechHelper.onErrorStatus = { msg ->
-            _uiState.update { it.copy(speechStatusMessage = msg) }
+            _uiState.update {
+                if (it.trainingWord != null) it.copy(trainingFeedback = msg, isTrainingListening = false)
+                else it.copy(speechStatusMessage = msg)
+            }
         }
     }
 
