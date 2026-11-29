@@ -2,6 +2,13 @@ package com.example
 
 import android.content.Context
 import androidx.room.Room
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import java.io.File
+import java.util.UUID
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.local.AppDatabase
 import com.example.data.local.LocalPreferencesRepository
@@ -32,6 +39,8 @@ class ReadingDatabaseAndUiTest {
 
     private lateinit var database: AppDatabase
     private lateinit var repository: ReadingProgressRepository
+    private lateinit var preferencesScope: CoroutineScope
+    private lateinit var preferencesFile: File
 
     @Before
     fun setup() {
@@ -39,15 +48,23 @@ class ReadingDatabaseAndUiTest {
         database = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
             .allowMainThreadQueries()
             .build()
+        preferencesScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        preferencesFile = File(context.filesDir, "reading_db_prefs_test_${UUID.randomUUID()}.preferences_pb")
+        val testDataStore = PreferenceDataStoreFactory.create(
+            scope = preferencesScope,
+            produceFile = { preferencesFile },
+        )
         repository = ReadingProgressRepository(
             database = database,
-            prefs = LocalPreferencesRepository(context),
+            prefs = LocalPreferencesRepository(context, testDataStore),
         )
     }
 
     @After
     fun teardown() {
         database.close()
+        preferencesScope.cancel()
+        preferencesFile.delete()
     }
 
     @Test
@@ -447,4 +464,107 @@ class ReadingDatabaseAndUiTest {
         helper.close()
         context.deleteDatabase(dbName)
     }
+
+    @Test
+    fun room_opens_and_runs_registered_migrations_from_version_1_to_7() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val dbName = "room_upgrade_test_${UUID.randomUUID()}.db"
+        val factory = androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory()
+        val legacyHelper = factory.create(
+            androidx.sqlite.db.SupportSQLiteOpenHelper.Configuration.builder(context)
+                .name(dbName)
+                .callback(
+                    object : androidx.sqlite.db.SupportSQLiteOpenHelper.Callback(1) {
+                        override fun onCreate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                            db.execSQL(
+                                """
+                                CREATE TABLE student_profiles (
+                                    id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                                    name TEXT NOT NULL,
+                                    avatarEmoji TEXT NOT NULL,
+                                    age INTEGER NOT NULL,
+                                    totalPoints INTEGER NOT NULL,
+                                    totalStars INTEGER NOT NULL,
+                                    bestWpm INTEGER NOT NULL,
+                                    createdAt INTEGER NOT NULL
+                                )
+                                """.trimIndent(),
+                            )
+                            db.execSQL(
+                                """
+                                CREATE TABLE reading_sessions (
+                                    id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                                    studentId INTEGER NOT NULL,
+                                    storyId INTEGER NOT NULL,
+                                    storyTitle TEXT NOT NULL,
+                                    durationModeSeconds INTEGER NOT NULL,
+                                    elapsedSeconds INTEGER NOT NULL,
+                                    totalWords INTEGER NOT NULL,
+                                    correctWords INTEGER NOT NULL,
+                                    wrongWords INTEGER NOT NULL,
+                                    wpm INTEGER NOT NULL,
+                                    accuracyPercent INTEGER NOT NULL,
+                                    pointsEarned INTEGER NOT NULL,
+                                    starsEarned INTEGER NOT NULL,
+                                    improvedOverPrevious INTEGER NOT NULL,
+                                    recordingPath TEXT,
+                                    timestamp INTEGER NOT NULL
+                                )
+                                """.trimIndent(),
+                            )
+                        }
+
+                        override fun onUpgrade(
+                            db: androidx.sqlite.db.SupportSQLiteDatabase,
+                            oldVersion: Int,
+                            newVersion: Int,
+                        ) = Unit
+                    },
+                )
+                .build(),
+        )
+        val legacyDb = legacyHelper.writableDatabase
+        legacyDb.execSQL(
+            "INSERT INTO student_profiles (id, name, avatarEmoji, age, totalPoints, totalStars, bestWpm, createdAt) VALUES (1, 'قَارِئٌ قَدِيمٌ', '📘', 9, 25, 2, 12, 1)",
+        )
+        legacyDb.execSQL(
+            "INSERT INTO reading_sessions (id, studentId, storyId, storyTitle, durationModeSeconds, elapsedSeconds, totalWords, correctWords, wrongWords, wpm, accuracyPercent, pointsEarned, starsEarned, improvedOverPrevious, recordingPath, timestamp) VALUES (1, 1, 1, 'قِصَّةٌ قَدِيمَةٌ', 60, 60, 10, 9, 1, 9, 90, 25, 2, 0, NULL, 1)",
+        )
+        legacyHelper.close()
+
+        // Opening through Room (not calling Migration.migrate manually) exercises the
+        // registered migration chain and Room's final-schema validation.
+        val upgraded = Room.databaseBuilder(context, AppDatabase::class.java, dbName)
+            .addMigrations(
+                AppDatabase.MIGRATION_1_2,
+                AppDatabase.MIGRATION_2_3,
+                AppDatabase.MIGRATION_3_4,
+                AppDatabase.MIGRATION_4_5,
+                AppDatabase.MIGRATION_5_6,
+                AppDatabase.MIGRATION_6_7,
+            )
+            .build()
+        try {
+            val db = upgraded.openHelper.writableDatabase
+            db.query("PRAGMA user_version").use { cursor ->
+                assertTrue(cursor.moveToFirst())
+                assertEquals(7, cursor.getInt(0))
+            }
+            db.query("SELECT name, totalPoints FROM student_profiles WHERE id = 1").use { cursor ->
+                assertTrue(cursor.moveToFirst())
+                assertEquals("قَارِئٌ قَدِيمٌ", cursor.getString(0))
+                assertEquals(25, cursor.getInt(1))
+            }
+            db.query("SELECT storyTitle, storyLevel, readingDateIso FROM reading_sessions WHERE id = 1").use { cursor ->
+                assertTrue(cursor.moveToFirst())
+                assertEquals("قِصَّةٌ قَدِيمَةٌ", cursor.getString(0))
+                assertEquals(1, cursor.getInt(1))
+                assertEquals("", cursor.getString(2))
+            }
+        } finally {
+            upgraded.close()
+            context.deleteDatabase(dbName)
+        }
+    }
+
 }
