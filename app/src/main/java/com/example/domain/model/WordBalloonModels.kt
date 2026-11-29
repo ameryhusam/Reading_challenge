@@ -100,7 +100,7 @@ object WordBalloonBank {
             vocalizedWord = word,
             normalizedWord = normalized,
             category = category,
-            isDualForm = ArabicTextAnalyzer.detectDualForm(word, normalized),
+            isDualForm = ArabicTextAnalyzer.detectDualForm(word, normalized),\n            difficulty = when {\n                category == BalloonCategory.CHALLENGE_WORDS -> StoryDifficulty.ADVANCED\n                normalized.length <= 6 -> StoryDifficulty.BEGINNER\n                normalized.length <= 8 -> StoryDifficulty.INTERMEDIATE\n                else -> StoryDifficulty.ADVANCED\n            },
         )
     }
 
