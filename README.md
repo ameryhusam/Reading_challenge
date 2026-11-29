@@ -39,7 +39,7 @@ keytool -genkeypair -v -keystore reading-challenge-debug.keystore -storepass and
 Encode the keystore as one line and add the result as the repository Actions secret named `DEBUG_KEYSTORE_BASE64`:
 
 ```bash
-base64 reading-challenge-debug.keystore | tr -d '\\n'
+base64 reading-challenge-debug.keystore | tr -d '\n'
 ```
 
 In GitHub, open **Settings → Secrets and variables → Actions → New repository secret**. Save the Base64 output as `DEBUG_KEYSTORE_BASE64`. Never commit the keystore or paste its contents into source files or chat. The CI workflow validates the secret, writes the keystore only to the ephemeral runner's temporary directory, and deletes it when the runner is discarded. The debug keystore uses the Android debug alias and password shown in the command above.
