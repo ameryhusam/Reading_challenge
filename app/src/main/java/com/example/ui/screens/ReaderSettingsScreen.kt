@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.domain.model.CompetitionDuration
 import com.example.domain.model.BalloonCategory
+import com.example.domain.model.AssessmentAccuracyMode
 import com.example.domain.model.BalloonDifficulty
 import com.example.domain.model.BalloonDuration
 import com.example.domain.model.BalloonFontStyle
@@ -45,6 +46,7 @@ fun ReaderSettingsScreen(
     preferOfflineSpeech: Boolean,
     liveColoringEnabled: Boolean,
     balloonUiState: BalloonUiState,
+    assessmentAccuracyMode: AssessmentAccuracyMode,
     onToggleWordNumbers: (Boolean) -> Unit,
     onAdjustFontSize: (Int) -> Unit,
     onSelectDuration: (Int) -> Unit,
@@ -59,6 +61,7 @@ fun ReaderSettingsScreen(
     onSelectBalloonFontStyle: (BalloonFontStyle) -> Unit,
     onAdjustBalloonFontSize: (Int) -> Unit,
     onToggleBalloonOffline: (Boolean) -> Unit,
+    onSelectAssessmentAccuracyMode: (AssessmentAccuracyMode) -> Unit,
 ) {
     Column(
         modifier = Modifier
@@ -105,6 +108,32 @@ fun ReaderSettingsScreen(
                     Text("+", fontSize = 24.sp, fontWeight = FontWeight.Bold)
                 }
             }
+        }
+
+        SettingsCard(title = "دقة تقييم التشكيل") {
+            Text(
+                "اختر مقدار التدقيق في الحركات عند تقييم القراءة. الوضع الدقيق هو الإعداد الافتراضي.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                AssessmentAccuracyMode.entries.forEach { mode ->
+                    FilterChip(
+                        selected = assessmentAccuracyMode == mode,
+                        onClick = { onSelectAssessmentAccuracyMode(mode) },
+                        label = { Text(if (mode == AssessmentAccuracyMode.HIGH) "دقة عالية" else "تقييم الحروف فقط") },
+                        modifier = Modifier.testTag("setting_assessment_accuracy_${mode.name}"),
+                    )
+                }
+            }
+            Text(
+                if (assessmentAccuracyMode == AssessmentAccuracyMode.HIGH)
+                    "يدقق في الحركات والتنوين والشدة عند توفر نص صوتي مشكول أو عند المراجعة اليدوية. تبقى أخطاء الحروف منفصلة."
+                else
+                    "يتجاوز اختلاف الحركات القصيرة إذا كانت حروف الكلمة ونطقها الأساسي صحيحين، ولا يسجل ملاحظات تشكيل تلقائية.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
 
         SettingsCard(title = "التعرّف على القراءة") {
