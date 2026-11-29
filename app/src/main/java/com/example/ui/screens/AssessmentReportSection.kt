@@ -268,11 +268,11 @@ fun AssessmentReportSection(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Text(
-                    text = "تَدْقِيقُ الْحَرَكَاتِ (الْخَطَأُ فِي حَرَكَةٍ وَاحِدَةٍ = كَلِمَةٌ خَاطِئَةٌ)",
+                    text = "مُرَاجَعَةُ التَّشْكِيلِ (مُلَاحَظَةٌ بَسِيطَةٌ لَا تَعْنِي خَطَأً فِي حُرُوفِ الْكَلِمَةِ)",
                     style = MaterialTheme.typography.titleMedium,
                 )
                 Text(
-                    text = "اضْغَطْ عَلَى أَيِّ كَلِمَةٍ فِي النَّصِّ أَعْلَاهُ لِتَعْلِيمِهَا خَطَأً إِذَا أَخْطَأَ الطَّالِبُ فِي شَدَّةٍ أَوْ تَنْوِينٍ أَوْ حَرَكَةٍ، ثُمَّ احْفَظِ التَّعْدِيلَ:",
+                    text = "اضْغَطْ عَلَى الْكَلِمَةِ الَّتِي قُرِئَتْ بِحُرُوفِهَا صَحِيحَةً مَعَ وُجُودِ خَلَلٍ فِي الْحَرَكَاتِ أَوِ الشَّدَّةِ أَوِ التَّنْوِينِ، وَسَتُسَجَّلُ كَمُلَاحَظَةٍ بَسِيطَةٍ لَا كَخَطَأٍ فِي قِرَاءَةِ الْكَلِمَةِ:",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -346,7 +346,7 @@ fun AssessmentReportSection(
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Text(
-                            text = "لَا تُوجَدُ أَيُّ أَخْطَاءٍ! قَرَأْتَ جَمِيعَ الْكَلِمَاتِ وَالْحَرَكَاتِ بِإِتْقَانٍ كَامِلٍ 🏆",
+                            text = "لَمْ تُرْصَدْ أَخْطَاءٌ فِي حُرُوفِ الْكَلِمَاتِ فِي هَذِهِ الْمُحَاوَلَةِ 🏆",
                             style = MaterialTheme.typography.titleMedium,
                             color = OnMintContainer,
                             modifier = Modifier.padding(14.dp),
@@ -361,13 +361,16 @@ fun AssessmentReportSection(
                         result.errorCountsByCategory.forEach { (cat, count) ->
                             Surface(
                                 shape = RoundedCornerShape(10.dp),
-                                color = SoftRedBg,
-                                border = BorderStroke(1.dp, CoralRed.copy(alpha = 0.4f)),
+                                color = if (cat in setOf(ErrorCategory.HARAKAT, ErrorCategory.SHADDAH, ErrorCategory.TANWEEN, ErrorCategory.MINOR_TASHKEEL)) AmberContainer else SoftRedBg,
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (cat in setOf(ErrorCategory.HARAKAT, ErrorCategory.SHADDAH, ErrorCategory.TANWEEN, ErrorCategory.MINOR_TASHKEEL)) WarmAmber.copy(alpha = 0.55f) else CoralRed.copy(alpha = 0.4f),
+                                ),
                             ) {
                                 Text(
                                     text = "${cat.labelAr}: $count",
                                     style = MaterialTheme.typography.labelMedium,
-                                    color = OnRedContainer,
+                                    color = if (cat in setOf(ErrorCategory.HARAKAT, ErrorCategory.SHADDAH, ErrorCategory.TANWEEN, ErrorCategory.MINOR_TASHKEEL)) OnAmberContainer else OnRedContainer,
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                                 )
                             }
@@ -404,14 +407,6 @@ fun AssessmentReportSection(
                                 }
                             }
                         }
-                    }
-
-                    if (!ArabicTextAnalyzer.containsAnyDiacritics(result.spokenTranscript)) {
-                        Text(
-                            text = "ملاحظة: محرك التعرّف الصوتي لا يحدد الحركات القصيرة عادةً؛ لذلك لا يمكن تأكيد خطأ التشكيل من التسجيل الآلي وحده. تظهر ملاحظات التشكيل عند توفر نص منطوق مشكول أو بعد المراجعة اليدوية.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
                     }
 
                     if (wrongEvaluations.isNotEmpty()) {
@@ -477,6 +472,13 @@ fun AssessmentReportSection(
                         }
                     }
                     }
+                }
+                if (!ArabicTextAnalyzer.containsAnyDiacritics(result.spokenTranscript)) {
+                    Text(
+                        text = "تنبيه دقة التقييم: التعرف الصوتي الآلي لا ينقل الحركات القصيرة غالباً؛ لذلك يقيس هذا التقرير صحة حروف الكلمة وترتيبها، ولا يجزم بصحة كل حركة إلا عند المراجعة اليدوية أو توفر نص منطوق مشكول.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
         }
