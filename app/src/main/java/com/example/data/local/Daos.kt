@@ -111,6 +111,8 @@ interface CustomStoryDao {
 interface WordPracticeDao {
     @Query("SELECT * FROM word_practice_items WHERE studentId = :studentId ORDER BY mastered ASC, missCount DESC, lastMissedAt DESC")
     fun observeForStudent(studentId: Long): Flow<List<WordPracticeEntity>>
+    @Query("SELECT * FROM word_practice_items WHERE studentId = :studentId ORDER BY mastered ASC, missCount DESC, lastMissedAt DESC")
+    suspend fun getForStudent(studentId: Long): List<WordPracticeEntity>
 
     @Query("SELECT * FROM word_practice_items WHERE studentId = :studentId AND normalizedWord = :normalizedWord LIMIT 1")
     suspend fun find(studentId: Long, normalizedWord: String): WordPracticeEntity?
