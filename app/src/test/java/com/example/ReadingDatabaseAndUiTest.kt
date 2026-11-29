@@ -106,10 +106,10 @@ class ReadingDatabaseAndUiTest {
         )
 
         assertTrue(storyId < 0)
-        val savedStory = repository.getStoryById(storyId)
+        val savedStory = repository.getStoryById(storyId) ?: error("Saved custom story could not be loaded")
         assertEquals("رِحْلَةُ الْفَرَاشَةِ", savedStory?.title)
         assertEquals(com.example.domain.model.StoryDifficulty.INTERMEDIATE, savedStory?.difficulty)
-        assertTrue(savedStory!!.shaddahWordsCount > 0)
+        assertTrue(savedStory.shaddahWordsCount > 0)
         assertTrue(savedStory.tanweenWordsCount > 0)
 
         val student = repository.observeStudent(studentId).first()
