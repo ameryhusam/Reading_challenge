@@ -219,7 +219,7 @@ class ReadingDatabaseAndUiTest {
             ),
         )
         repository.saveAssessmentResult(studentId, result)
-        val queue = repository.observeWordPracticeItems(studentId).first()
+        val queue = repository.getWordPracticeItems(studentId)
         assertEquals(1, queue.size)
         assertEquals("كتب", queue.single().normalizedWord)
     }
