@@ -135,6 +135,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     init {
         viewModelScope.launch {
             repository.ensureDefaultStudent()
+            repository.seedDefaultBalloonWords()
         }
         viewModelScope.launch {
             activeStudent.filterNotNull().collect { student ->
