@@ -147,6 +147,9 @@ fun MainAppScreen(
         if (currentRoute != ROUTE_BALLOONS && balloonUiState.isPlaying) {
             balloonViewModel.stopGame()
         }
+        if (currentRoute != ROUTE_WORD_TRAINING && balloonUiState.trainingWord != null) {
+            balloonViewModel.stopWordTraining()
+        }
     }
 
     val activeStudent by appViewModel.activeStudent.collectAsStateWithLifecycle()
