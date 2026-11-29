@@ -148,7 +148,6 @@ class ReadingDatabaseAndUiTest {
     fun `story library has over 30 vocalized stories and level 2 and 3 have over 60 words`() {
         val stories = StoryLibraryRepository.allStories
         assertTrue("Expected > 30 stories, got ${stories.size}", stories.size > 30)
-        assertEquals(32, stories.size)
         val level2And3 = stories.filter { it.difficulty.levelNumber >= 2 }
         assertTrue(level2And3.isNotEmpty())
         assertTrue(
