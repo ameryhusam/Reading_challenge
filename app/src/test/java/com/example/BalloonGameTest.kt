@@ -3,6 +3,7 @@ package com.example
 import android.app.Application
 import android.content.Context
 import androidx.room.Room
+import androidx.lifecycle.ViewModelStore
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.local.AppDatabase
 import com.example.data.local.LocalPreferencesRepository
@@ -39,6 +40,7 @@ class BalloonGameTest {
 
     private lateinit var database: AppDatabase
     private lateinit var repository: ReadingProgressRepository
+    private var viewModelUnderTest: BalloonViewModel? = null
 
     @Before
     fun setup() {
@@ -54,6 +56,13 @@ class BalloonGameTest {
 
     @After
     fun teardown() {
+        viewModelUnderTest?.let { viewModel ->
+            ViewModelStore().apply {
+                put("balloon-game-test", viewModel)
+                clear()
+            }
+        }
+        viewModelUnderTest = null
         database.close()
     }
 
@@ -174,6 +183,7 @@ class BalloonGameTest {
     fun `balloon viewModel spawns multiple balloons and pops balloon when spoken`() {
         val app = ApplicationProvider.getApplicationContext<Application>()
         val viewModel = BalloonViewModel(app)
+        viewModelUnderTest = viewModel
 
         viewModel.selectCategory(BalloonCategory.DUAL_FORM)
         viewModel.selectDuration(BalloonDuration.THIRTY_SECONDS)
