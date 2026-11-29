@@ -170,6 +170,7 @@ fun MainAppScreen(
     val allStories by appViewModel.allStories.collectAsStateWithLifecycle()
     val customStories by appViewModel.customStories.collectAsStateWithLifecycle()
     val balloonWordBank by appViewModel.balloonWordBank.collectAsStateWithLifecycle()
+    val wordBankError by appViewModel.wordBankError.collectAsStateWithLifecycle()
     val selectedReadingLevel = runCatching { com.example.domain.model.StoryDifficulty.valueOf(activeStudent?.readingLevel ?: "BEGINNER") }
         .getOrDefault(com.example.domain.model.StoryDifficulty.BEGINNER)
 
@@ -388,6 +389,8 @@ fun MainAppScreen(
                         composable(ROUTE_WORD_BANK) {
                             BalloonWordBankScreen(
                                 words = balloonWordBank,
+                                errorMessage = wordBankError,
+                                onClearError = appViewModel::clearWordBankError,
                                 onSave = appViewModel::saveBalloonWord,
                                 onDelete = appViewModel::deleteBalloonWord,
                                 onToggleEnabled = appViewModel::setBalloonWordEnabled,
