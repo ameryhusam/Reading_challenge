@@ -96,6 +96,7 @@ class ReadingProgressRepository(
     fun observeBalloonWordBank(): Flow<List<BalloonWordEntity>> = balloonWordDao.observeAll()
 
     suspend fun seedDefaultBalloonWords() {
+        if (balloonWordDao.countAll() > 0) return
         val defaults = WordBalloonBank.allWords.map { word ->
             BalloonWordEntity(
                 vocalizedWord = word.vocalizedWord,
