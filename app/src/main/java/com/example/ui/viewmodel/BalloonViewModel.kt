@@ -435,7 +435,7 @@ class BalloonViewModel(application: Application) : AndroidViewModel(application)
             accuracyPercent = accuracy,
             pointsEarned = totalPoints,
             poppedWords = poppedWordsList.toList(),
-            missedWords = missedWordsList.distinct(),
+            missedWords = missedWordsList.toList(),
         )
 
         _uiState.update {
