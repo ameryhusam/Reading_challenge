@@ -121,24 +121,45 @@ class BalloonGameTest {
 
     @Test
     fun editing_cannot_disable_final_active_balloon_word() = runTest {
-        repository.seedDefaultBalloonWords()
-        val words = repository.observeBalloonWordBank().first()
-        words.drop(1).forEach { repository.setBalloonWordEnabled(it.id, false) }
-        val lastEnabled = words.first()
-        var rejected = false
+        // Only two rows are needed to exercise the final-active-word invariant.
+        // Seeding the full production vocabulary here adds dozens of unnecessary DB writes.
+        val firstId = repository.saveBalloonWord(
+            vocalizedWord = "مَدْرَسَةٌ",
+            category = "CHALLENGE_WORDS",
+            difficulty = "BEGINNER",
+        )
+        val finalId = repository.saveBalloonWord(
+            vocalizedWord = "مُعَلِّمٌ",
+            category = "CHALLENGE_WORDS",
+            difficulty = "BEGINNER",
+        )
+
+        repository.setBalloonWordEnabled(firstId, false)
+
+        val finalWord = repository.observeBalloonWordBank().first().single { it.id == finalId }
+        var saveRejected = false
         try {
             repository.saveBalloonWord(
-                vocalizedWord = lastEnabled.vocalizedWord,
-                category = lastEnabled.category,
-                difficulty = lastEnabled.difficulty,
+                vocalizedWord = finalWord.vocalizedWord,
+                category = finalWord.category,
+                difficulty = finalWord.difficulty,
                 enabled = false,
-                existingId = lastEnabled.id,
+                existingId = finalWord.id,
             )
         } catch (_: IllegalArgumentException) {
-            rejected = true
+            saveRejected = true
         }
-        assertTrue("The final active word must remain enabled.", rejected)
-        assertTrue(repository.observeBalloonWordBank().first().single { it.id == lastEnabled.id }.enabled)
+
+        var toggleRejected = false
+        try {
+            repository.setBalloonWordEnabled(finalId, false)
+        } catch (_: IllegalArgumentException) {
+            toggleRejected = true
+        }
+
+        assertTrue("Editing must preserve the final active word.", saveRejected)
+        assertTrue("Toggling must preserve the final active word.", toggleRejected)
+        assertTrue(repository.observeBalloonWordBank().first().single { it.id == finalId }.enabled)
     }
 
     @Test
