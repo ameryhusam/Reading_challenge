@@ -351,6 +351,9 @@ class ReadingProgressRepository(
     fun observeWordPracticeItems(studentId: Long): Flow<List<WordPracticeEntity>> =
         wordPracticeDao.observeForStudent(studentId)
 
+    suspend fun getWordPracticeItems(studentId: Long): List<WordPracticeEntity> =
+        wordPracticeDao.getForStudent(studentId)
+
     private suspend fun recordWordsForPractice(studentId: Long, words: List<String>, incrementExistingMisses: Boolean = true) {
         words.groupBy { ArabicTextAnalyzer.normalizeWord(it) }
             .filterKeys { it.isNotBlank() }
