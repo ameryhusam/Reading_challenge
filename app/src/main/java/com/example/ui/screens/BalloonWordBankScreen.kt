@@ -1,6 +1,8 @@
 package com.example.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -49,6 +51,7 @@ private val wordDifficulties = listOf(
     "ADVANCED" to "مُتَقَدِّمٌ",
 )
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun BalloonWordBankScreen(
     words: List<BalloonWordEntity>,
@@ -98,13 +101,13 @@ fun BalloonWordBankScreen(
                         modifier = Modifier.fillMaxWidth().testTag("balloon_word_input"),
                     )
                     Text("التَّصْنِيفُ", style = MaterialTheme.typography.titleSmall)
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         wordCategories.forEach { (key, label) ->
                             FilterChip(selected = category == key, onClick = { category = key }, label = { Text(label) })
                         }
                     }
                     Text("مُسْتَوَى الصُّعُوبَةِ", style = MaterialTheme.typography.titleSmall)
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         wordDifficulties.forEach { (key, label) ->
                             FilterChip(selected = difficulty == key, onClick = { difficulty = key }, label = { Text(label) })
                         }
