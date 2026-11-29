@@ -123,6 +123,7 @@ class BalloonViewModel(application: Application) : AndroidViewModel(application)
                         normalizedWord = normalized,
                         category = category,
                         isDualForm = ArabicTextAnalyzer.detectDualForm(row.vocalizedWord, normalized),
+                        difficulty = runCatching { StoryDifficulty.valueOf(row.difficulty) }.getOrDefault(StoryDifficulty.INTERMEDIATE),
                     )
                 }
             }
@@ -577,11 +578,7 @@ class BalloonViewModel(application: Application) : AndroidViewModel(application)
         val enabledWords = editableWordBank
         val categoryWords = if (category == BalloonCategory.ALL) enabledWords else enabledWords.filter { it.category == category }
         val bank = categoryWords.filter { word ->
-            when (level) {
-                StoryDifficulty.BEGINNER -> word.normalizedWord.length <= 6
-                StoryDifficulty.INTERMEDIATE -> word.normalizedWord.length <= 8
-                StoryDifficulty.ADVANCED -> true
-            }
+            word.difficulty.levelNumber <= level.levelNumber
         }.ifEmpty { categoryWords }.ifEmpty { enabledWords }.ifEmpty { WordBalloonBank.allWords }
         val activeNormalized = existing.map { it.word.normalizedWord }.toSet()
         val available = bank.filter { entry ->
