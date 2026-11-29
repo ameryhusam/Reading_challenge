@@ -424,7 +424,7 @@ class LocalArabicReadingAnalyzer : ReadingAnalyzer {
         if (input.story.focus == StoryFocus.DUAL_FORM && accuracyPercent >= 85) tryUnlock("dual_master")
         if (input.story.focus == StoryFocus.SHADDAH_TANWEEN && accuracyPercent >= 85) tryUnlock("shaddah_tanween_star")
         if (improvedOverPrevious) tryUnlock("improvement_leap")
-        if (accuracyPercent == 100 && evaluations.size == tokens.size) tryUnlock("perfect_tashkeel")
+        if (accuracyPercent == 100 && evaluations.size == tokens.size && evaluations.none { it.isMinorError }) tryUnlock("perfect_tashkeel")
         if (input.completedSessionsCount + 1 >= 3) tryUnlock("reading_streak_3")
 
         return ReadingAssessmentResult(
