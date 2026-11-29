@@ -56,7 +56,7 @@ fun BalloonWordBankScreen(
     words: List<BalloonWordEntity>,
     errorMessage: String?,
     onClearError: () -> Unit,
-    onSave: (String, String, String, Boolean, Long?) -> Unit,
+    onSave: (String, String, String, Boolean, Long?, () -> Unit) -> Unit,
     onDelete: (Long) -> Unit,
     onToggleEnabled: (Long, Boolean) -> Unit,
     onBack: () -> Unit,
@@ -118,12 +118,13 @@ fun BalloonWordBankScreen(
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(
                             onClick = {
-                                onSave(word.trim(), category, difficulty, enabled, editing?.id)
+                                onSave(word.trim(), category, difficulty, enabled, editing?.id) {
                                 word = ""
                                 editing = null
                                 category = "CHALLENGE_WORDS"
                                 difficulty = "INTERMEDIATE"
                                 enabled = true
+                            }
                             },
                             enabled = word.isNotBlank(),
                             modifier = Modifier.weight(1f).testTag("save_balloon_word"),
