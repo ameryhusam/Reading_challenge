@@ -1,17 +1,20 @@
 name: Android Debug Build
 
 on:
-  push:
-    branches: [master]
   pull_request:
-    branches: [master, feature/child-safe-word-training-settings]
-  workflow_dispatch:
+    branches: [master]
+    types: [closed]
 
 permissions:
   contents: read
 
+concurrency:
+  group: android-debug-merge-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   test-and-build:
+    if: github.event.pull_request.merged == true && github.event.pull_request.base.ref == 'master'
     name: Unit tests and Debug APK
     runs-on: ubuntu-latest
     timeout-minutes: 35
@@ -46,6 +49,15 @@ jobs:
 
       - name: Run unit tests
         run: gradle :app:testDebugUnitTest --stacktrace --console=plain --profile
+
+      - name: Upload JUnit test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: junit-test-results
+          path: app/build/test-results/testDebugUnitTest/
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: Assemble Debug APK
         run: gradle :app:assembleDebug --stacktrace --console=plain
