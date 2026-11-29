@@ -637,7 +637,7 @@ private fun ActiveBalloonArena(
                         .padding(top = 10.dp),
                 ) {
                     Text(
-                        text = "✅ أَحْسَنْتَ: ${uiState.lastPoppedWord}",
+                        text = "🌸 ✅ أَحْسَنْتَ: ${uiState.lastPoppedWord} ⭐",
                         style = MaterialTheme.typography.labelLarge,
                         color = OnMintContainer,
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
