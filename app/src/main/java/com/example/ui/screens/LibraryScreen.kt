@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.weight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -68,7 +69,7 @@ fun LibraryScreen(
                 ) {
                     Text("مَكْتَبَةُ قِصَصِكَ", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                     Text(
-                        "أَضِفْ قِصَصًا خَاصَّةً بِقَارِئِكَ الصَّغِيرِ وَاحْفَظْهَا هُنَا. الْقِصَصُ الْمُضَافَةُ تَظْهَرُ فِي تَبْوِيبِ الْمُسَابَقَةِ لِلْقِرَاءَةِ.",
+                        "مَكَانُ إِدَارَةِ قِصَصِكَ: أَضِفْ قِصَّةً، وَحَدِّثْ نَصَّهَا وَمُسْتَوَاهَا، أَوِ احْذِفْهَا. بَعْدَ حِفْظِهَا تُصْبِحُ مُتَاحَةً فِي الْمُسَابَقَةِ.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onPrimaryContainer,
                     )
