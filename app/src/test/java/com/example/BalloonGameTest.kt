@@ -76,6 +76,36 @@ class BalloonGameTest {
     }
 
     @Test
+    fun `editable balloon word bank seeds defaults and supports add edit disable and delete`() = runTest {
+        repository.seedDefaultBalloonWords()
+        val seeded = repository.observeBalloonWordBank().first()
+        assertTrue(seeded.size >= 70)
+        assertTrue(seeded.any { it.vocalizedWord == "مُثَابَرَةٌ" })
+
+        val id = repository.saveBalloonWord(
+            vocalizedWord = "مُبْتَكِرٌ",
+            category = "CHALLENGE_WORDS",
+            difficulty = "ADVANCED",
+        )
+        var current = repository.observeBalloonWordBank().first().first { it.id == id }
+        assertEquals("مبتكر", current.normalizedWord)
+
+        repository.saveBalloonWord(
+            vocalizedWord = "مُبْتَكِرَةٌ",
+            category = "CHALLENGE_WORDS",
+            difficulty = "ADVANCED",
+            enabled = false,
+            existingId = id,
+        )
+        current = repository.observeBalloonWordBank().first().first { it.id == id }
+        assertEquals("مبتكرة", current.normalizedWord)
+        assertFalse(current.enabled)
+
+        repository.deleteBalloonWord(id)
+        assertTrue(repository.observeBalloonWordBank().first().none { it.id == id })
+    }
+
+    @Test
     fun `balloon matcher pops exact spoken word and rejects dual ending mismatch`() {
         val dualEntry = BalloonWordEntry(
             vocalizedWord = "صَدِيقَيْنِ",
