@@ -138,11 +138,11 @@ fun WordTrainingScreen(
                                     micLauncher.launch(Manifest.permission.RECORD_AUDIO)
                                 }
                             },
-                            enabled = !uiState.trainingMastered,
+                            enabled = !uiState.trainingMastered && !uiState.isTrainingListening,
                             modifier = Modifier.testTag("word_training_listen"),
                         ) {
                             Icon(Icons.Filled.Mic, contentDescription = null)
-                            Text(if (uiState.isTrainingListening) "أَعِدِ الْقِرَاءَةَ" else "اِقْرَأْهَا")
+                            Text(if (uiState.isTrainingListening) "يَسْتَمِعُ الْآنَ" else "اِقْرَأْهَا")
                         }
                     }
                     if (uiState.trainingMastered) {
