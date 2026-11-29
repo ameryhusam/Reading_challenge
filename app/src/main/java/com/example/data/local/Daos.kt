@@ -145,6 +145,9 @@ interface BalloonWordDao {
     @Query("SELECT * FROM balloon_word_bank WHERE id = :id LIMIT 1")
     suspend fun getById(id: Long): BalloonWordEntity?
 
+    @Query("SELECT COUNT(*) FROM balloon_word_bank WHERE enabled = 1")
+    suspend fun countEnabled(): Int
+
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insert(item: BalloonWordEntity): Long
 
