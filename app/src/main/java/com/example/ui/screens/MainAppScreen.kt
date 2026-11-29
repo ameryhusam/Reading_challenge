@@ -21,11 +21,13 @@ import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.outlined.BubbleChart
 import androidx.compose.material.icons.outlined.EmojiEvents
 import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -70,6 +72,7 @@ const val ROUTE_LIBRARY = "library"
 const val ROUTE_COMPETITION = "competition"
 const val ROUTE_BALLOONS = "balloons"
 const val ROUTE_PROGRESS = "progress"
+const val ROUTE_WORD_TRAINING = "word-training"
 const val ROUTE_SETTINGS = "settings"
 const val ROUTE_READER = "reader/{storyId}?duration={duration}"
 
@@ -111,6 +114,13 @@ private val TOP_TABS = listOf(
         testTag = "nav_progress",
     ),
     TopTabItem(
+        route = ROUTE_WORD_TRAINING,
+        label = "تَدْرِيبُ الْكَلِمَاتِ",
+        selectedIcon = Icons.Filled.CheckCircle,
+        unselectedIcon = Icons.Outlined.CheckCircle,
+        testTag = "nav_word_training",
+    ),
+    TopTabItem(
         route = ROUTE_SETTINGS,
         label = "الإعدادات",
         selectedIcon = Icons.Filled.Settings,
@@ -129,6 +139,7 @@ fun MainAppScreen(
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route ?: ROUTE_LIBRARY
     val balloonUiState by balloonViewModel.uiState.collectAsStateWithLifecycle()
+    val wordPracticeItems by balloonViewModel.wordPracticeItems.collectAsStateWithLifecycle()
     val isInReader = currentRoute.startsWith("reader/")
     val hideChrome = isInReader || (currentRoute == ROUTE_BALLOONS && balloonUiState.isPlaying)
 
@@ -376,6 +387,16 @@ fun MainAppScreen(
                                 sessions = sessions,
                                 errorBreakdown = errorBreakdown,
                                 unlockedBadgeIds = unlockedBadgeIds,
+                            )
+                        }
+
+                        composable(ROUTE_WORD_TRAINING) {
+                            WordTrainingScreen(
+                                items = wordPracticeItems,
+                                uiState = balloonUiState,
+                                onStartWord = balloonViewModel::startWordTraining,
+                                onStopTraining = balloonViewModel::stopWordTraining,
+                                onSpeakWord = balloonViewModel::speakWord,
                             )
                         }
 
