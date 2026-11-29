@@ -116,6 +116,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     val allStories: StateFlow<List<Story>> = repository.observeAllStories()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), StoryLibraryRepository.allStories)
 
+    val customStories: StateFlow<List<Story>> = repository.observeCustomStories()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
     val filteredStories: StateFlow<List<Story>> = combine(_filterState, allStories) { filter, stories ->
         stories.filter { story ->
             val matchFocus = filter.selectedFocus == null || story.focus == filter.selectedFocus
