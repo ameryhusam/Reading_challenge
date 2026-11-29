@@ -101,11 +101,7 @@ class ReadingProgressRepository(
                 vocalizedWord = word.vocalizedWord,
                 normalizedWord = word.normalizedWord,
                 category = word.category.name,
-                difficulty = when {
-                    word.normalizedWord.length <= 6 -> "BEGINNER"
-                    word.normalizedWord.length <= 8 -> "INTERMEDIATE"
-                    else -> "ADVANCED"
-                },
+                difficulty = word.difficulty.name,
             )
         }
         balloonWordDao.insertDefaults(defaults)
