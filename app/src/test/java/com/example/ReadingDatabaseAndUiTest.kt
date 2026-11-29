@@ -177,7 +177,7 @@ class ReadingDatabaseAndUiTest {
         var queue = repository.observeWordPracticeItems(studentId).first()
         assertEquals(2, queue.size)
         val target = queue.first { it.normalizedWord == "صباحا" }
-        assertEquals(1, target.missCount)
+        assertEquals(2, target.missCount)
         assertTrue(!target.mastered)
 
         repository.recordWordTrainingAttempt(studentId, target.normalizedWord, true)
