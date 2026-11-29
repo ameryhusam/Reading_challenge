@@ -18,12 +18,12 @@ import android.util.Log
  * - Automatically restarts between reading pauses without interrupting the student.
  */
 interface BalloonSpeechController {
-    override var onTranscriptUpdated: ((fullText: String, interimText: String) -> Unit)?
-    override var onErrorStatus: ((String) -> Unit)?
-    override fun isAvailable(): Boolean
-    override fun isOnDeviceSupported(): Boolean
-    override fun startListening(preferOffline: Boolean)
-    override fun stopListening(): String
+    var onTranscriptUpdated: ((fullText: String, interimText: String) -> Unit)?
+    var onErrorStatus: ((String) -> Unit)?
+    fun isAvailable(): Boolean
+    fun isOnDeviceSupported(): Boolean
+    fun startListening(preferOffline: Boolean = true)
+    fun stopListening(): String
 }
 
 /** Android SpeechRecognizer adapter used by the production application. */
@@ -36,10 +36,10 @@ class SpeechRecognitionHelper(private val context: Context) : BalloonSpeechContr
     private val mainHandler = Handler(Looper.getMainLooper())
     private val finalizedChunks = StringBuilder()
 
-    var onTranscriptUpdated: ((fullText: String, interimText: String) -> Unit)? = null
-    var onErrorStatus: ((String) -> Unit)? = null
+    override var onTranscriptUpdated: ((fullText: String, interimText: String) -> Unit)? = null
+    override var onErrorStatus: ((String) -> Unit)? = null
 
-    fun isAvailable(): Boolean {
+    override fun isAvailable(): Boolean {
         val onDevice = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             SpeechRecognizer.isOnDeviceRecognitionAvailable(context)
         } else {
@@ -48,7 +48,7 @@ class SpeechRecognitionHelper(private val context: Context) : BalloonSpeechContr
         return onDevice || SpeechRecognizer.isRecognitionAvailable(context)
     }
 
-    fun isOnDeviceSupported(): Boolean {
+    override fun isOnDeviceSupported(): Boolean {
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             SpeechRecognizer.isOnDeviceRecognitionAvailable(context)
         } else {
@@ -56,7 +56,7 @@ class SpeechRecognitionHelper(private val context: Context) : BalloonSpeechContr
         }
     }
 
-    fun startListening(preferOffline: Boolean = true) {
+    override fun startListening(preferOffline: Boolean) {
         if (!isAvailable()) {
             onErrorStatus?.invoke("خدمة التعرف الصوتي غير متوفرة على هذا الجهاز — يمكنك استخدام التسجيل الصوتي المحلي أو التقييم التجريبي.")
             return
@@ -201,7 +201,7 @@ class SpeechRecognitionHelper(private val context: Context) : BalloonSpeechContr
             if (preferOffline) putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
         }
 
-    fun stopListening(): String {
+    override fun stopListening(): String {
         shouldContinue = false
         mainHandler.removeCallbacksAndMessages(null)
         try {
