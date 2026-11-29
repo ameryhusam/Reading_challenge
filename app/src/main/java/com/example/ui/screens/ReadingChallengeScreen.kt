@@ -30,8 +30,6 @@ import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Mic
-import androidx.compose.material.icons.filled.Numbers
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -39,7 +37,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -48,7 +45,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -67,7 +63,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
-import com.example.domain.model.CompetitionDuration
 import com.example.domain.model.StoryToken
 import com.example.ui.theme.AmberContainer
 import com.example.ui.theme.AmiriFontFamily
@@ -91,12 +86,6 @@ fun ReadingChallengeScreen(
     uiState: CompetitionUiState,
     showWordNumbers: Boolean,
     fontSizeSp: Int,
-    onToggleWordNumbers: (Boolean) -> Unit,
-    onAdjustFontSize: (Int) -> Unit,
-    onSelectDuration: (CompetitionDuration) -> Unit,
-    onSelectEngineMode: (ListeningEngineMode) -> Unit,
-    onTogglePreferOffline: (Boolean) -> Unit,
-    onToggleLiveColoring: (Boolean) -> Unit,
     onStartChallenge: () -> Unit,
     onFinishChallenge: () -> Unit,
     onEvaluateManualText: (String) -> Unit,
@@ -173,13 +162,6 @@ fun ReadingChallengeScreen(
                     }
                 },
                 actions = {
-                    IconButton(onClick = { onToggleWordNumbers(!showWordNumbers) }) {
-                        Icon(
-                            imageVector = Icons.Filled.Numbers,
-                            contentDescription = "ترقيم الكلمات",
-                            tint = if (showWordNumbers) BrightBlue else MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
                     IconButton(onClick = onSpeakFullStory) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.VolumeUp,
@@ -347,84 +329,8 @@ fun ReadingChallengeScreen(
                             )
                         }
 
-                        if (!uiState.isReadingActive) {
-                            FlowRow(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp),
-                            ) {
-                                CompetitionDuration.entries.forEach { dur ->
-                                    FilterChip(
-                                        selected = uiState.selectedDuration == dur,
-                                        onClick = { onSelectDuration(dur) },
-                                        label = { Text(dur.labelAr) },
-                                        modifier = Modifier.testTag("duration_chip_${dur.seconds}"),
-                                    )
-                                }
-                            }
-
-                            // Listening Engine Mode + Font controls
-                            FlowRow(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp),
-                            ) {
-                                ListeningEngineMode.entries.forEach { mode ->
-                                    FilterChip(
-                                        selected = uiState.engineMode == mode,
-                                        onClick = { onSelectEngineMode(mode) },
-                                        label = { Text(mode.labelAr) },
-                                    )
-                                }
-                            }
-
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(
-                                        text = if (uiState.isOnDeviceSpeechSupported) "تَعَرُّفٌ مَحَلِّيٌّ (بِلَا إِنْتَرْنِت)" else "وُضْعُ دُونَ إِنْتَرْنِت",
-                                        style = MaterialTheme.typography.labelMedium,
-                                    )
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Switch(
-                                        checked = uiState.preferOfflineSpeech,
-                                        onCheckedChange = onTogglePreferOffline,
-                                    )
-                                }
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text("حَجْمُ الْخَطِّ:", style = MaterialTheme.typography.labelMedium)
-                                    IconButton(onClick = { onAdjustFontSize(-2) }) {
-                                        Text("-", fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                                    }
-                                    IconButton(onClick = { onAdjustFontSize(2) }) {
-                                        Text("+", fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                                    }
-                                    if (result != null) {
-                                        IconButton(onClick = onResetSession) {
-                                            Icon(Icons.Filled.Refresh, contentDescription = "إعادة")
-                                        }
-                                    }
-                                }
-                            }
-
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text(
-                                    text = "تَلْوِينٌ مُبَاشِرٌ (أَخْضَرُ/أَحْمَرُ) أَثْنَاءَ الْقِرَاءَةِ",
-                                    style = MaterialTheme.typography.labelMedium,
-                                )
-                                Switch(
-                                    checked = uiState.liveColoringEnabled,
-                                    onCheckedChange = onToggleLiveColoring,
-                                    modifier = Modifier.testTag("live_coloring_switch"),
-                                )
-                            }
-                        } else {
-                            // Live transcript preview alongside optional live green/red word coloring
+                        if (uiState.isReadingActive) {
+                            // Keep only the live transcript visible during the reading task.
                             Surface(
                                 shape = RoundedCornerShape(14.dp),
                                 color = Color.White.copy(alpha = 0.14f),
@@ -438,10 +344,10 @@ fun ReadingChallengeScreen(
                                         if (uiState.engineMode == ListeningEngineMode.AUDIO_RECORD_ONLY) {
                                             "جَارِي التَّسْجِيلُ الصَّوْتِيُّ... اقْرَأْ بِوُضُوحٍ وَهُدُوءٍ!"
                                         } else {
-                                            "تَحَدَّثِ الْآنَ... الْمُعَلِّمُ يَسْتَمِعُ لِكُلِّ كَلِمَةٍ!"
+                                            "تَحَدَّثِ الْآنَ... الْمُعَلِّمُ يَسْتَمِعُ لِقِرَاءَتِكَ!"
                                         }
                                     },
-                                    style = MaterialTheme.typography.bodyMedium,
+                                    style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold),
                                     color = Color.White,
                                     modifier = Modifier.padding(12.dp),
                                 )
