@@ -24,27 +24,11 @@ View your app in AI Studio: https://ai.studio/apps/27a725a8-22b1-4046-8d0b-16ec8
 
 ## Automated Debug Build
 
-GitHub Actions builds the debug APK on pushes, pull requests, and manual runs. The workflow installs JDK 21 and Gradle 9.3.1, installs the Android 16 QPR2 SDK required by this project, runs unit tests and APK assembly as separate steps, and uploads the APK as a workflow artifact. A Gradle profile report is also uploaded to show task-level build timings.
+GitHub Actions builds the debug APK on pull requests and manual runs. The workflow installs JDK 21 and Gradle 9.3.1, installs the Android 16 QPR2 SDK required by this project, runs unit tests and APK assembly as separate steps, and uploads the APK as a workflow artifact. A Gradle profile report is also uploaded to show task-level build timings.
 
-### Persistent debug signing key (required for CI)
+### Temporary CI debug signing
 
-All CI debug APKs must use the same keystore. This preserves Android's signing identity so a later APK can be installed as an update without uninstalling the previous version or clearing its Room data.
-
-Create a dedicated debug keystore once (do not regenerate it for later builds):
-
-```bash
-keytool -genkeypair -v -keystore reading-challenge-debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Reading Challenge Debug,O=Reading Challenge,C=US"
-```
-
-Encode the keystore as one line and add the result as the repository Actions secret named `DEBUG_KEYSTORE_BASE64`:
-
-```bash
-base64 reading-challenge-debug.keystore | tr -d '\n'
-```
-
-In GitHub, open **Settings → Secrets and variables → Actions → New repository secret**. Save the Base64 output as `DEBUG_KEYSTORE_BASE64`. Never commit the keystore or paste its contents into source files or chat. The CI workflow validates the secret, writes the keystore only to the ephemeral runner's temporary directory, and deletes it when the runner is discarded. The debug keystore uses the Android debug alias and password shown in the command above.
-
-If the secret is missing or invalid, the workflow stops with a clear error rather than silently generating a new signing identity. The first install made with this persistent key may require uninstalling an older APK that was signed with a temporary, unrecoverable key; uninstalling can erase that older installation's local data. After the persistent-key APK is installed, future updates signed with the same key can retain app data.
+The CI workflow currently generates a temporary debug keystore so tests and APK assembly can run without requiring a GitHub signing secret. This is intentionally temporary: APKs from separate CI runs are not guaranteed to be installable as in-place updates over one another. Persistent signing, version-code policy, and update-without-data-loss verification are deferred until application functionality and assessment accuracy have been validated.
 
 The story library supports locally saved custom stories. Add a title and vocalized Arabic text, select a reading difficulty and learning focus, and the story remains available offline. Custom stories are stored in Room; the database migration preserves existing student profiles and reading history.
 
