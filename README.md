@@ -41,7 +41,7 @@ Android speech recognition commonly returns Arabic text without short-vowel mark
 - The child-facing vocabulary is curated for age-appropriate reading; the rocket term was removed from the story and balloon word bank.
 - Balloon words use a bold, high-contrast panel and larger adjustable type. Balloon font family and size are stored locally.
 - Balloon level, challenge density, rise speed, duration, word category, and typography are configured from the central **Settings** tab. The game setup screen only summarizes the selected configuration and starts the round.
-- Missed balloon words are saved per student in Room and ranked by how often they were missed. The **Word Training** destination presents the highest-priority word first.
+- Words missed in story-reading assessments and balloon rounds are saved per student in Room and ranked by how often they were missed. The **Word Training** destination presents the highest-priority word first.
 - A word requires three consecutive correct spoken readings before it is marked mastered and the learner can advance. Speech recognition must be available and microphone permission granted for this voice-based practice.
 - The first-launch profile prompt asks for the young reader's name. It updates the existing placeholder profile rather than replacing it, preserving the profile's existing progress and history.
 - Tashkeel assessment has two modes: **High accuracy** (default) distinguishes harakah, shaddah, and tanween notes when the transcript contains vocalization or when manually reviewed; **Base-word only** ignores short-vowel differences when the base word is read correctly. Automatic speech recognition often omits short vowels, so it cannot independently verify them in an unvocalized transcript.
