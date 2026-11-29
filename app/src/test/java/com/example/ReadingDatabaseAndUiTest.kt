@@ -83,7 +83,7 @@ class ReadingDatabaseAndUiTest {
     }
 
     @Test
-    fun `first launch profile can be named without resetting saved progress`() = runTest {
+    fun `first launch profile can be named without resetting saved progress`() = runBlocking {
         val studentId = repository.createAndSelectStudent("بَطَلُ الْقِرَاءَةِ", "🦁", 9)
         val story = StoryLibraryRepository.getById(1)!!
         val assessment = LocalArabicReadingAnalyzer().evaluate(
@@ -132,7 +132,7 @@ class ReadingDatabaseAndUiTest {
 
 
     @Test
-    fun `custom stories are stored and can be loaded by their stable negative story id`() = runTest {
+    fun `custom stories are stored and can be loaded by their stable negative story id`() = runBlocking {
         val studentId = repository.createAndSelectStudent("مَرْيَمُ", "🦋", 9)
         repository.setStudentReadingLevel(studentId, com.example.domain.model.StoryDifficulty.INTERMEDIATE)
 
@@ -158,7 +158,7 @@ class ReadingDatabaseAndUiTest {
     }
 
     @Test
-    fun `updating audited assessment updates existing session without duplicating points`() = runTest {
+    fun `updating audited assessment updates existing session without duplicating points`() = runBlocking {
         val studentId = repository.createAndSelectStudent("زِيَادٌ", "🦁", 8)
         val story = StoryLibraryRepository.getById(1)!!
         val analyzer = LocalArabicReadingAnalyzer()
@@ -203,7 +203,7 @@ class ReadingDatabaseAndUiTest {
     }
 
     @Test
-    fun `misread story words are added to the same prioritized training queue`() = runTest {
+    fun `misread story words are added to the same prioritized training queue`() = runBlocking {
         val studentId = repository.createAndSelectStudent("آدَمُ", "🐼", 9)
         val text = "كَتَبَ الْوَلَدُ"
         val story = Story(
@@ -236,7 +236,7 @@ class ReadingDatabaseAndUiTest {
     }
 
     @Test
-    fun `missed balloon words become prioritized items and require three correct readings`() = runTest {
+    fun `missed balloon words become prioritized items and require three correct readings`() = runBlocking {
         val studentId = repository.createAndSelectStudent("لَيْلَى", "🦋", 9)
         val summary = com.example.domain.model.BalloonRoundSummary(
             category = com.example.domain.model.BalloonCategory.ALL,
