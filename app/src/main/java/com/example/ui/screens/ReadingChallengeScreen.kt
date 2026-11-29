@@ -89,7 +89,6 @@ fun ReadingChallengeScreen(
     onStartChallenge: () -> Unit,
     onFinishChallenge: () -> Unit,
     onEvaluateManualText: (String) -> Unit,
-    onResetSession: () -> Unit,
     onSpeakWord: (String, Int?) -> Unit,
     onSpeakFullStory: () -> Unit,
     onToggleWordAudit: (Int) -> Unit,
