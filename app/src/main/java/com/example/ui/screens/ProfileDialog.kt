@@ -54,14 +54,16 @@ fun LocalProfileDialog(
     onSelectStudent: (Long) -> Unit,
     onCreateStudent: (name: String, avatarEmoji: String, age: Int) -> Unit,
     onDismiss: () -> Unit,
+    initialCreateMode: Boolean = false,
+    requireName: Boolean = false,
 ) {
-    var showCreateForm by remember { mutableStateOf(false) }
+    var showCreateForm by remember { mutableStateOf(initialCreateMode) }
     var newName by remember { mutableStateOf("") }
     var selectedAvatar by remember { mutableStateOf(AVATAR_CHOICES.first()) }
     var selectedAge by remember { mutableIntStateOf(9) }
 
     AlertDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { if (!requireName) onDismiss() },
         title = {
             Text(
                 text = if (showCreateForm) "مَلَفُّ قَارِئٍ جَدِيدٍ" else "اخْتَرِ اسْمَكَ (مَحَلِّيٌّ)",
@@ -194,9 +196,12 @@ fun LocalProfileDialog(
             if (showCreateForm) {
                 Button(
                     onClick = {
-                        onCreateStudent(newName, selectedAvatar, selectedAge)
-                        onDismiss()
+                        if (newName.isNotBlank()) {
+                            onCreateStudent(newName.trim(), selectedAvatar, selectedAge)
+                            onDismiss()
+                        }
                     },
+                    enabled = newName.isNotBlank(),
                     modifier = Modifier.testTag("confirm_create_profile_button"),
                 ) {
                     Text("حَفْظُ وَابْدَأ")
@@ -208,7 +213,7 @@ fun LocalProfileDialog(
             }
         },
         dismissButton = {
-            if (showCreateForm) {
+            if (showCreateForm && !requireName) {
                 TextButton(onClick = { showCreateForm = false }) {
                     Text("رُجُوعٌ")
                 }
