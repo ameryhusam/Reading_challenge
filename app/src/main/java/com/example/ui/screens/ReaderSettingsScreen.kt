@@ -120,7 +120,7 @@ fun ReaderSettingsScreen(
                     FilterChip(
                         selected = assessmentAccuracyMode == mode,
                         onClick = { onSelectAssessmentAccuracyMode(mode) },
-                        label = { Text(if (mode == AssessmentAccuracyMode.HIGH) "دقة عالية" else "تقييم الحروف فقط") },
+                        label = { Text(mode.labelAr) },
                         modifier = Modifier.testTag("setting_assessment_accuracy_${mode.name}"),
                     )
                 }
