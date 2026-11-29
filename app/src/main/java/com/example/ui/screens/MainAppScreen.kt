@@ -342,13 +342,6 @@ fun MainAppScreen(
                                 onChooseLevel = {
                                     navController.navigate(ROUTE_LEVEL_SELECTION) { launchSingleTop = true }
                                 },
-                                onOpenCompetitionHub = {
-                                    navController.navigate(ROUTE_COMPETITION) {
-                                        popUpTo(ROUTE_LIBRARY) { saveState = true }
-                                        launchSingleTop = true
-                                        restoreState = true
-                                    }
-                                },
                             )
                         }
 
