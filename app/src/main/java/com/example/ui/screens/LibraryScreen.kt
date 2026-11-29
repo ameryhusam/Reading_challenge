@@ -3,6 +3,7 @@ package com.example.ui.screens
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,6 +15,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AutoStories
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -22,6 +28,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -36,8 +46,11 @@ import com.example.domain.model.StoryDifficulty
 fun LibraryScreen(
     customStories: List<Story>,
     onAddStory: () -> Unit,
+    onEditStory: (Story) -> Unit,
+    onDeleteStory: (Story) -> Unit,
     modifier: Modifier = Modifier,
-) {
+ ) {
+    var pendingDelete by remember { mutableStateOf<Story?>(null) }
     LazyColumn(
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
@@ -55,7 +68,7 @@ fun LibraryScreen(
                 ) {
                     Text("مَكْتَبَةُ قِصَصِكَ", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                     Text(
-                        "أَضِفْ قِصَصًا خَاصَّةً بِقَارِئِكَ الصَّغِيرِ وَاحْفَظْهَا هُنَا. الْقِصَصُ الْمُضَافَةُ تَظْهَرُ فِي تَبْوِيبِ الْمُسَابَقَةِ لِلْقِرَاءَةِ.",
+                        "مَكَانُ إِدَارَةِ قِصَصِكَ: أَضِفْ قِصَّةً، وَحَدِّثْ نَصَّهَا وَمُسْتَوَاهَا، أَوِ احْذِفْهَا. بَعْدَ حِفْظِهَا تُصْبِحُ مُتَاحَةً فِي الْمُسَابَقَةِ.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onPrimaryContainer,
                     )
@@ -110,7 +123,15 @@ fun LibraryScreen(
                     modifier = Modifier.fillMaxWidth().testTag("custom_story_card_${story.id}"),
                 ) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(story.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(story.emoji + " " + story.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                            IconButton(onClick = { onEditStory(story) }, modifier = Modifier.testTag("edit_story_" + story.id)) {
+                                Icon(Icons.Filled.Edit, contentDescription = "تعديل القصة")
+                            }
+                            IconButton(onClick = { pendingDelete = story }, modifier = Modifier.testTag("delete_story_" + story.id)) {
+                                Icon(Icons.Filled.Delete, contentDescription = "حذف القصة", tint = MaterialTheme.colorScheme.error)
+                            }
+                        }
                         Text(
                             story.vocalizedText,
                             style = MaterialTheme.typography.bodyMedium,
@@ -130,5 +151,14 @@ fun LibraryScreen(
             }
         }
         item { Spacer(Modifier.height(12.dp)) }
+    }
+    pendingDelete?.let { story ->
+        AlertDialog(
+            onDismissRequest = { pendingDelete = null },
+            title = { Text("حذف القصة؟") },
+            text = { Text("سيتم حذف «" + story.title + "» من مكتبتك. لا يمكن التراجع عن هذا الإجراء.") },
+            confirmButton = { TextButton(onClick = { onDeleteStory(story); pendingDelete = null }) { Text("حذف") } },
+            dismissButton = { TextButton(onClick = { pendingDelete = null }) { Text("إلغاء") } },
+        )
     }
 }

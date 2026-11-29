@@ -24,7 +24,11 @@ View your app in AI Studio: https://ai.studio/apps/27a725a8-22b1-4046-8d0b-16ec8
 
 ## Automated Debug Build
 
-GitHub Actions builds the debug APK on pushes, pull requests, and manual runs. The workflow installs JDK 21 and Gradle 9.3.1, installs the Android 16 QPR2 SDK required by this project, creates a temporary debug keystore for the existing debugConfig signing setup, runs unit tests, and uploads the APK as a workflow artifact.
+GitHub Actions builds the debug APK on pull requests and manual runs. The workflow installs JDK 21 and Gradle 9.3.1, installs the Android 16 QPR2 SDK required by this project, runs unit tests and APK assembly as separate steps, and uploads the APK as a workflow artifact. A Gradle profile report is also uploaded to show task-level build timings.
+
+### Temporary CI debug signing
+
+The CI workflow currently generates a temporary debug keystore so tests and APK assembly can run without requiring a GitHub signing secret. This is intentionally temporary: APKs from separate CI runs are not guaranteed to be installable as in-place updates over one another. Persistent signing, version-code policy, and update-without-data-loss verification are deferred until application functionality and assessment accuracy have been validated.
 
 The story library supports locally saved custom stories. Add a title and vocalized Arabic text, select a reading difficulty and learning focus, and the story remains available offline. Custom stories are stored in Room; the database migration preserves existing student profiles and reading history.
 
@@ -45,4 +49,12 @@ Android speech recognition commonly returns Arabic text without short-vowel mark
 - A word requires three consecutive correct spoken readings before it is marked mastered and the learner can advance. Speech recognition must be available and microphone permission granted for this voice-based practice.
 - The first-launch profile prompt asks for the young reader's name. It updates the existing placeholder profile rather than replacing it, preserving the profile's existing progress and history.
 - Tashkeel assessment has two modes: **High accuracy** (default) distinguishes harakah, shaddah, and tanween notes when the transcript contains vocalization or when manually reviewed; **Base-word only** ignores short-vowel differences when the base word is read correctly. Automatic speech recognition often omits short vowels, so it cannot independently verify them in an unvocalized transcript.
-- The app navigation separates the Story Library, Competition, Balloon Game, Word Training, Achievements, and Settings. The Library remains focused on story browsing and adding stories.
+- The app navigation separates the Story Library, Competition, Balloon Game, Word Training, Achievements, and Settings. The Library is the management workspace for user-added stories: create, edit, and delete; Competition remains the separate reading challenge.
+
+## إدارة المكتبة وقاموس البالونات
+
+- المكتبة مساحة لإدارة القصص المضافة: إنشاء قصة، تعديل عنوانها ونصها ومستواها ومسارها التعليمي، وحذفها بعد التأكيد. القصص الأصلية المضمنة لا تظهر ضمن قائمة الإدارة ولا يمكن حذفها.
+- قاموس البالونات محفوظ محلياً في Room ويمكن إضافة الكلمات وتعديلها وحذفها أو تعطيل ظهورها مؤقتاً. يمنع التطبيق التكرار بعد تطبيع الكلمة، ويحافظ على كلمة نشطة واحدة على الأقل حتى لا تصبح الجولة بلا مفردات.
+- تُحمّل اللعبة الكلمات النشطة من القاموس، وتطبق فلاتر التصنيف ومستوى الصعوبة. أضيفت مفردات تحدٍّ عربية متقدمة مثل المثابرة والاستكشاف والمسؤولية والمبادرة.
+- يحتفظ عرض البالونات بلوحة النص عالية التباين وتدرجات الألوان الستة، ويعرض زهرة ونجمة واحتفالاً عند القراءة الصحيحة. في ملخص الجولة يمكن الضغط على كل كلمة فائتة لسماع نطقها، أو فتح تدريب الكلمات.
+- تمت إضافة ترحيل Room من الإصدار 5 إلى 6 لإنشاء جدول قاموس الكلمات دون حذف بيانات المستخدم السابقة.

@@ -4,6 +4,8 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.audio.ArabicTtsHelper
+import com.example.audio.BalloonSpeechController
+import com.example.audio.BalloonTextToSpeechController
 import com.example.audio.SpeechRecognitionHelper
 import com.example.data.local.AppDatabase
 import com.example.data.local.LocalPreferencesRepository
@@ -74,16 +76,16 @@ data class BalloonUiState(
     val isTrainingListening: Boolean = false,
 )
 
-class BalloonViewModel(application: Application) : AndroidViewModel(application) {
-
-    private val preferences = LocalPreferencesRepository(application)
-    private val repository = ReadingProgressRepository(
+class BalloonViewModel @JvmOverloads constructor(
+    application: Application,
+    private val preferences: LocalPreferencesRepository = LocalPreferencesRepository(application),
+    private val repository: ReadingProgressRepository = ReadingProgressRepository(
         database = AppDatabase.getInstance(application),
         prefs = preferences,
-    )
-
-    private val speechHelper = SpeechRecognitionHelper(application)
-    private val ttsHelper = ArabicTtsHelper(application)
+    ),
+    private val speechHelper: BalloonSpeechController = SpeechRecognitionHelper(application),
+    private val ttsHelper: BalloonTextToSpeechController = ArabicTtsHelper(application),
+) : AndroidViewModel(application) {
 
     private val _uiState = MutableStateFlow(
         BalloonUiState(
@@ -109,8 +111,25 @@ class BalloonViewModel(application: Application) : AndroidViewModel(application)
     private val poppedWordsList = mutableListOf<String>()
     private val missedWordsList = mutableListOf<String>()
     private val recentWordCooldowns = mutableMapOf<String, Long>()
+    private var editableWordBank: List<BalloonWordEntry> = WordBalloonBank.allWords
 
     init {
+        viewModelScope.launch {
+            repository.seedDefaultBalloonWords()
+            repository.observeBalloonWordBank().collect { rows ->
+                editableWordBank = rows.filter { it.enabled }.mapNotNull { row ->
+                    val category = runCatching { BalloonCategory.valueOf(row.category) }.getOrNull() ?: return@mapNotNull null
+                    val normalized = ArabicTextAnalyzer.normalizeWord(row.vocalizedWord)
+                    BalloonWordEntry(
+                        vocalizedWord = row.vocalizedWord,
+                        normalizedWord = normalized,
+                        category = category,
+                        isDualForm = ArabicTextAnalyzer.detectDualForm(row.vocalizedWord, normalized),
+                        difficulty = runCatching { StoryDifficulty.valueOf(row.difficulty) }.getOrDefault(StoryDifficulty.INTERMEDIATE),
+                    )
+                }
+            }
+        }
         viewModelScope.launch { preferences.balloonCategory.collect { raw -> _uiState.update { it.copy(selectedCategory = runCatching { BalloonCategory.valueOf(raw) }.getOrDefault(BalloonCategory.ALL)) } } }
         viewModelScope.launch { preferences.balloonSpeed.collect { raw -> _uiState.update { it.copy(selectedSpeed = runCatching { BalloonSpeed.valueOf(raw) }.getOrDefault(BalloonSpeed.MEDIUM)) } } }
         viewModelScope.launch { preferences.balloonDuration.collect { raw -> _uiState.update { it.copy(selectedDuration = BalloonDuration.entries.firstOrNull { it.seconds == raw } ?: BalloonDuration.ONE_MINUTE, remainingSeconds = raw) } } }
@@ -501,12 +520,19 @@ class BalloonViewModel(application: Application) : AndroidViewModel(application)
         }
         trainingProcessedFinalWordsCount = finalTokens.size
         if (newTokens.isEmpty()) return
-        val wasCorrect = newTokens.any { token ->
+        val correctOccurrences = newTokens.count { token ->
             ArabicTextAnalyzer.normalizeWord(token) == target.normalizedWord
         }
+        val wasCorrect = correctOccurrences > 0
+        val attemptsToRecord = correctOccurrences.coerceAtLeast(1)
         viewModelScope.launch {
             val studentId = trainingStudentId ?: repository.activeStudentId.firstOrNull() ?: repository.ensureDefaultStudent()
-            val updated = repository.recordWordTrainingAttempt(studentId, target.normalizedWord, wasCorrect)
+            val updated = repository.recordWordTrainingAttempt(
+                studentId,
+                target.normalizedWord,
+                wasCorrect,
+                attemptCount = attemptsToRecord,
+            )
             val streak = updated?.consecutiveCorrect ?: 0
             val mastered = updated?.mastered == true
             _uiState.update {
@@ -558,7 +584,12 @@ class BalloonViewModel(application: Application) : AndroidViewModel(application)
         initialY: Float,
         nowMillis: Long,
     ): ActiveBalloon {
-        val bank = WordBalloonBank.wordsForCategory(category, level)
+        val enabledWords = editableWordBank
+        val levelWords = enabledWords.filter { it.difficulty.levelNumber <= level.levelNumber }
+        val categoryWords = if (category == BalloonCategory.ALL) levelWords else levelWords.filter { it.category == category }
+        // If a category has no words at this level, use other enabled words at the same level.
+        // Only fall back to all enabled words when the manager has configured no words for this level.
+        val bank = categoryWords.ifEmpty { levelWords }.ifEmpty { enabledWords }.ifEmpty { WordBalloonBank.allWords }
         val activeNormalized = existing.map { it.word.normalizedWord }.toSet()
         val available = bank.filter { entry ->
             val cooldownAt = recentWordCooldowns[entry.normalizedWord] ?: 0L

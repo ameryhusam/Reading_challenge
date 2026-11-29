@@ -41,6 +41,9 @@ interface SessionDao {
     @Query("SELECT * FROM reading_sessions WHERE id = :sessionId")
     suspend fun getSessionById(sessionId: Long): ReadingSessionEntity?
 
+    @Query("SELECT * FROM reading_sessions WHERE studentId = :studentId")
+    suspend fun getSessionsForStudent(studentId: Long): List<ReadingSessionEntity>
+
     @Query("SELECT * FROM reading_sessions WHERE studentId = :studentId AND storyId = :storyId ORDER BY timestamp DESC")
     suspend fun getSessionsForStory(studentId: Long, storyId: Int): List<ReadingSessionEntity>
 
@@ -104,6 +107,12 @@ interface CustomStoryDao {
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertCustomStory(story: CustomStoryEntity): Long
+
+    @Update
+    suspend fun updateCustomStory(story: CustomStoryEntity)
+
+    @Query("DELETE FROM custom_stories WHERE id = :storyId")
+    suspend fun deleteCustomStory(storyId: Long)
 }
 
 
@@ -122,4 +131,41 @@ interface WordPracticeDao {
 
     @Update
     suspend fun update(item: WordPracticeEntity)
+}
+
+
+@Dao
+interface BalloonWordDao {
+    @Query("SELECT * FROM balloon_word_bank ORDER BY difficulty ASC, vocalizedWord COLLATE NOCASE ASC")
+    fun observeAll(): Flow<List<BalloonWordEntity>>
+
+    @Query("SELECT * FROM balloon_word_bank WHERE enabled = 1 ORDER BY difficulty ASC")
+    suspend fun getEnabled(): List<BalloonWordEntity>
+
+    @Query("SELECT * FROM balloon_word_bank WHERE normalizedWord = :normalized LIMIT 1")
+    suspend fun findByNormalized(normalized: String): BalloonWordEntity?
+
+    @Query("SELECT * FROM balloon_word_bank WHERE id = :id LIMIT 1")
+    suspend fun getById(id: Long): BalloonWordEntity?
+
+    @Query("SELECT COUNT(*) FROM balloon_word_bank WHERE enabled = 1")
+    suspend fun countEnabled(): Int
+
+    @Query("SELECT COUNT(*) FROM balloon_word_bank")
+    suspend fun countAll(): Int
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insert(item: BalloonWordEntity): Long
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertDefaults(items: List<BalloonWordEntity>): List<Long>
+
+    @Update
+    suspend fun update(item: BalloonWordEntity)
+
+    @Query("DELETE FROM balloon_word_bank WHERE id = :id")
+    suspend fun delete(id: Long)
+
+    @Query("UPDATE balloon_word_bank SET enabled = :enabled, updatedAt = :updatedAt WHERE id = :id")
+    suspend fun setEnabled(id: Long, enabled: Boolean, updatedAt: Long = System.currentTimeMillis())
 }

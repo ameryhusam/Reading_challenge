@@ -1,17 +1,20 @@
 name: Android Debug Build
 
 on:
-  push:
-    branches: [master]
   pull_request:
     branches: [master]
-  workflow_dispatch:
+    types: [closed]
 
 permissions:
   contents: read
 
+concurrency:
+  group: android-debug-merge-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   test-and-build:
+    if: github.event.pull_request.merged == true && github.event.pull_request.base.ref == 'master'
     name: Unit tests and Debug APK
     runs-on: ubuntu-latest
     timeout-minutes: 35
@@ -39,11 +42,34 @@ jobs:
         with:
           gradle-version: '9.3.1'
 
-      - name: Generate temporary debug keystore
-        run: keytool -genkeypair -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+      # Temporary CI-only key. Persistent signing and safe in-place APK updates
+      # are intentionally deferred until application validation is complete.
+      - name: Generate temporary CI debug signing key
+        run: keytool -genkeypair -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Reading Challenge CI Debug,O=Reading Challenge,C=US"
 
-      - name: Run unit tests and assemble Debug APK
-        run: gradle :app:testDebugUnitTest :app:assembleDebug --no-daemon --stacktrace
+      - name: Run unit tests
+        run: gradle :app:testDebugUnitTest --stacktrace --console=plain --profile
+
+      - name: Upload JUnit test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: junit-test-results
+          path: app/build/test-results/testDebugUnitTest/
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Assemble Debug APK
+        run: gradle :app:assembleDebug --stacktrace --console=plain
+
+      - name: Upload Gradle timing report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gradle-timing-report
+          path: build/reports/profile/
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: Upload Debug APK
         uses: actions/upload-artifact@v4

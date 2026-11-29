@@ -74,6 +74,7 @@ const val ROUTE_BALLOONS = "balloons"
 const val ROUTE_PROGRESS = "progress"
 const val ROUTE_WORD_TRAINING = "word-training"
 const val ROUTE_SETTINGS = "settings"
+const val ROUTE_WORD_BANK = "balloon-word-bank"
 const val ROUTE_READER = "reader/{storyId}?duration={duration}"
 
 private data class TopTabItem(
@@ -168,11 +169,14 @@ fun MainAppScreen(
     val assessmentAccuracyMode by appViewModel.assessmentAccuracyMode.collectAsStateWithLifecycle()
     val allStories by appViewModel.allStories.collectAsStateWithLifecycle()
     val customStories by appViewModel.customStories.collectAsStateWithLifecycle()
+    val balloonWordBank by appViewModel.balloonWordBank.collectAsStateWithLifecycle()
+    val wordBankError by appViewModel.wordBankError.collectAsStateWithLifecycle()
     val selectedReadingLevel = runCatching { com.example.domain.model.StoryDifficulty.valueOf(activeStudent?.readingLevel ?: "BEGINNER") }
         .getOrDefault(com.example.domain.model.StoryDifficulty.BEGINNER)
 
     var showProfileDialog by remember { mutableStateOf(false) }
     var showAddStoryDialog by remember { mutableStateOf(false) }
+    var storyToEdit by remember { mutableStateOf<com.example.domain.model.Story?>(null) }
 
     val requiresInitialStudentName = activeStudent?.name == "بَطَلُ الْقِرَاءَةِ" ||
         activeStudent?.name == "قَارِئٌ جَدِيدٌ"
@@ -352,7 +356,9 @@ fun MainAppScreen(
                         composable(ROUTE_LIBRARY) {
                             LibraryScreen(
                                 customStories = customStories,
-                                onAddStory = { showAddStoryDialog = true },
+                                onAddStory = { storyToEdit = null; showAddStoryDialog = true },
+                                onEditStory = { story -> storyToEdit = story; showAddStoryDialog = true },
+                                onDeleteStory = { story -> appViewModel.deleteCustomStory(story.id) {} },
                             )
                         }
 
@@ -376,6 +382,19 @@ fun MainAppScreen(
                                 onSpeakWord = balloonViewModel::speakWord,
                                 onDismissSummary = balloonViewModel::dismissSummary,
                                 onOpenWordTraining = { navController.navigate(ROUTE_WORD_TRAINING) },
+                                onManageWords = { navController.navigate(ROUTE_WORD_BANK) },
+                            )
+                        }
+
+                        composable(ROUTE_WORD_BANK) {
+                            BalloonWordBankScreen(
+                                words = balloonWordBank,
+                                errorMessage = wordBankError,
+                                onClearError = appViewModel::clearWordBankError,
+                                onSave = { word, category, difficulty, enabled, id, onSaved -> appViewModel.saveBalloonWord(word, category, difficulty, enabled, id, onSaved) },
+                                onDelete = appViewModel::deleteBalloonWord,
+                                onToggleEnabled = appViewModel::setBalloonWordEnabled,
+                                onBack = { navController.popBackStack() },
                             )
                         }
 
@@ -474,10 +493,19 @@ fun MainAppScreen(
 
     if (showAddStoryDialog) {
         AddStoryDialog(
-            onDismiss = { showAddStoryDialog = false },
+            initialStory = storyToEdit,
+            onDismiss = { showAddStoryDialog = false; storyToEdit = null },
             onSave = { title, emoji, text, difficulty, focus, moral ->
-                appViewModel.addCustomStory(title, emoji, text, difficulty, focus, moral) {
-                    showAddStoryDialog = false
+                val editing = storyToEdit
+                if (editing == null) {
+                    appViewModel.addCustomStory(title, emoji, text, difficulty, focus, moral) {
+                        showAddStoryDialog = false
+                    }
+                } else {
+                    appViewModel.updateCustomStory(editing, title, emoji, text, difficulty, focus, moral) {
+                        showAddStoryDialog = false
+                        storyToEdit = null
+                    }
                 }
             },
         )

@@ -2,6 +2,7 @@ package com.example.data.local
 
 import androidx.room.withTransaction
 import com.example.domain.model.BalloonRoundSummary
+import com.example.domain.model.WordBalloonBank
 import com.example.domain.model.ErrorCategory
 import com.example.domain.model.AssessmentAccuracyMode
 import com.example.domain.model.ReadingAssessmentResult
@@ -12,6 +13,7 @@ import com.example.domain.model.StoryLength
 import com.example.domain.arabic.ArabicTextAnalyzer
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.firstOrNull
 import kotlin.math.max
 
 data class StoryBestProgress(
@@ -33,6 +35,7 @@ class ReadingProgressRepository(
     private val balloonSessionDao = database.balloonSessionDao()
     private val customStoryDao = database.customStoryDao()
     private val wordPracticeDao = database.wordPracticeDao()
+    private val balloonWordDao = database.balloonWordDao()
 
     val allStudents: Flow<List<StudentProfileEntity>> = studentDao.observeAllStudents()
 
@@ -72,6 +75,74 @@ class ReadingProgressRepository(
         )
         require(id in 1..Int.MAX_VALUE.toLong()) { "Custom story ID is outside the supported range." }
         return -id.toInt()
+    }
+
+    suspend fun updateCustomStory(
+        storyId: Int, title: String, emoji: String, vocalizedText: String,
+        difficulty: StoryDifficulty, focus: StoryFocus, moral: String,
+    ) {
+        require(storyId < 0) { "Only user-added stories can be edited." }
+        val id = -storyId.toLong()
+        val existing = customStoryDao.getCustomStoryById(id) ?: throw IllegalArgumentException("Custom story not found.")
+        require(title.isNotBlank() && vocalizedText.isNotBlank()) { "Story title and text are required." }
+        customStoryDao.updateCustomStory(existing.copy(title = title.trim(), emoji = emoji.ifBlank { "📖" },
+            vocalizedText = vocalizedText.trim(), difficulty = difficulty.name, focus = focus.name, moral = moral.trim()))
+    }
+
+    suspend fun deleteCustomStory(storyId: Int) {
+        require(storyId < 0) { "Built-in stories cannot be deleted." }
+        customStoryDao.deleteCustomStory(-storyId.toLong())
+    }
+
+    fun observeBalloonWordBank(): Flow<List<BalloonWordEntity>> = balloonWordDao.observeAll()
+
+    suspend fun seedDefaultBalloonWords() {
+        if (balloonWordDao.countAll() > 0) return
+        val defaults = WordBalloonBank.allWords.map { word ->
+            BalloonWordEntity(
+                vocalizedWord = word.vocalizedWord,
+                normalizedWord = word.normalizedWord,
+                category = word.category.name,
+                difficulty = word.difficulty.name,
+            )
+        }
+        balloonWordDao.insertDefaults(defaults)
+    }
+
+    suspend fun saveBalloonWord(vocalizedWord: String, category: String, difficulty: String, enabled: Boolean = true, existingId: Long? = null): Long {
+        val clean = vocalizedWord.trim()
+        require(clean.isNotBlank()) { "Word cannot be empty." }
+        require(clean.none { it.isWhitespace() }) { "Enter one word at a time." }
+        require(clean.any { it in '\u0621'..'\u064A' }) { "Enter an Arabic word." }
+        val normalized = ArabicTextAnalyzer.normalizeWord(clean)
+        require(normalized.isNotBlank()) { "Enter a valid Arabic word." }
+        require(category in setOf("DUAL_FORM", "SHADDAH_TANWEEN", "CHALLENGE_WORDS")) { "Invalid word category." }
+        require(difficulty in setOf("BEGINNER", "INTERMEDIATE", "ADVANCED")) { "Invalid difficulty." }
+        val existing = existingId?.let { balloonWordDao.getById(it) }
+        if (existingId != null && existing == null) {
+            throw IllegalArgumentException("Word to update was not found.")
+        }
+        if (existing?.enabled == true && !enabled) {
+            require(balloonWordDao.countEnabled() > 1) { "Keep at least one active word in the game." }
+        }
+        val duplicate = balloonWordDao.findByNormalized(normalized)
+        require(duplicate == null || duplicate.id == existingId) { "This word already exists." }
+        val now = System.currentTimeMillis()
+        if (existing == null) return balloonWordDao.insert(BalloonWordEntity(vocalizedWord = clean, normalizedWord = normalized, category = category, difficulty = difficulty, enabled = enabled, createdAt = now, updatedAt = now))
+        balloonWordDao.update(existing.copy(vocalizedWord = clean, normalizedWord = normalized, category = category, difficulty = difficulty, enabled = enabled, updatedAt = now))
+        return existing.id
+    }
+
+    suspend fun deleteBalloonWord(id: Long) {
+        val existing = balloonWordDao.getById(id) ?: return
+        require(!existing.enabled || balloonWordDao.countEnabled() > 1) { "Keep at least one active word in the game." }
+        balloonWordDao.delete(id)
+    }
+
+    suspend fun setBalloonWordEnabled(id: Long, enabled: Boolean) {
+        val existing = balloonWordDao.getById(id) ?: return
+        require(enabled || !existing.enabled || balloonWordDao.countEnabled() > 1) { "Keep at least one active word in the game." }
+        balloonWordDao.setEnabled(id, enabled)
     }
 
     suspend fun setStudentReadingLevel(studentId: Long, difficulty: StoryDifficulty) {
@@ -136,6 +207,10 @@ class ReadingProgressRepository(
         badgeDao.observeBadgesForStudent(studentId).map { list -> list.map { it.badgeId }.toSet() }
 
     suspend fun ensureDefaultStudent(): Long {
+        val selectedStudentId = prefs.activeStudentId.firstOrNull()
+        if (selectedStudentId != null && studentDao.getStudentById(selectedStudentId) != null) {
+            return selectedStudentId
+        }
         val existing = studentDao.getFirstStudent()
         if (existing != null) {
             prefs.setActiveStudentId(existing.id)
@@ -292,6 +367,8 @@ class ReadingProgressRepository(
         return database.withTransaction {
             val existing = sessionDao.getSessionById(sessionId)
                 ?: return@withTransaction saveAssessmentResult(studentId, result)
+            require(existing.studentId == studentId) { "Assessment session does not belong to this student." }
+            require(existing.storyId == result.storyId) { "Audited result does not match the saved story." }
             val student = studentDao.getStudentById(studentId)
                 ?: throw IllegalStateException("Student profile not found: $studentId")
 
@@ -342,10 +419,16 @@ class ReadingProgressRepository(
                 )
             }
 
-            val recalculatedBestWpm = sessionDao.getBestWpm(studentId) ?: result.wpm
+            val studentSessions = sessionDao.getSessionsForStudent(studentId)
+            val recalculatedBestWpm = studentSessions.maxOfOrNull { it.wpm } ?: result.wpm
+            val recalculatedTotalStars = studentSessions
+                .groupBy { it.storyId }
+                .values
+                .sumOf { storySessions -> storySessions.maxOfOrNull { it.starsEarned } ?: 0 }
             studentDao.updateStudent(
                 student.copy(
                     totalPoints = max(0, student.totalPoints + pointsDelta),
+                    totalStars = recalculatedTotalStars,
                     bestWpm = recalculatedBestWpm,
                 ),
             )
@@ -392,9 +475,11 @@ class ReadingProgressRepository(
         studentId: Long,
         normalizedWord: String,
         wasCorrect: Boolean,
+        attemptCount: Int = 1,
     ): WordPracticeEntity? = database.withTransaction {
+        require(attemptCount > 0) { "At least one training attempt is required." }
         val item = wordPracticeDao.find(studentId, normalizedWord) ?: return@withTransaction null
-        val nextStreak = if (wasCorrect) item.consecutiveCorrect + 1 else 0
+        val nextStreak = if (wasCorrect) item.consecutiveCorrect + attemptCount else 0
         val updated = item.copy(
             consecutiveCorrect = nextStreak,
             mastered = item.mastered || nextStreak >= 3,

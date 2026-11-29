@@ -2,7 +2,17 @@ package com.example
 
 import android.app.Application
 import android.content.Context
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import com.example.audio.BalloonSpeechController
+import com.example.audio.BalloonTextToSpeechController
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import java.io.File
+import java.util.UUID
 import androidx.room.Room
+import androidx.lifecycle.ViewModelStore
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.local.AppDatabase
 import com.example.data.local.LocalPreferencesRepository
@@ -39,6 +49,10 @@ class BalloonGameTest {
 
     private lateinit var database: AppDatabase
     private lateinit var repository: ReadingProgressRepository
+    private lateinit var preferences: LocalPreferencesRepository
+    private lateinit var preferencesScope: CoroutineScope
+    private lateinit var preferencesFile: File
+    private var viewModelUnderTest: BalloonViewModel? = null
 
     @Before
     fun setup() {
@@ -46,15 +60,31 @@ class BalloonGameTest {
         database = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
             .allowMainThreadQueries()
             .build()
+        preferencesScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        preferencesFile = File(context.filesDir, "reader_prefs_test_${UUID.randomUUID()}.preferences_pb")
+        val testDataStore = PreferenceDataStoreFactory.create(
+            scope = preferencesScope,
+            produceFile = { preferencesFile },
+        )
+        preferences = LocalPreferencesRepository(context, testDataStore)
         repository = ReadingProgressRepository(
             database = database,
-            prefs = LocalPreferencesRepository(context),
+            prefs = preferences,
         )
     }
 
     @After
     fun teardown() {
+        viewModelUnderTest?.let { viewModel ->
+            ViewModelStore().apply {
+                put("balloon-game-test", viewModel)
+                clear()
+            }
+        }
+        viewModelUnderTest = null
         database.close()
+        preferencesScope.cancel()
+        preferencesFile.delete()
     }
 
     @Test
@@ -73,6 +103,95 @@ class BalloonGameTest {
         assertTrue(beginner.isNotEmpty())
         assertTrue(beginner.all { it.normalizedWord.length <= 6 })
         assertEquals(1, BalloonDifficulty.entries.count { it == BalloonDifficulty.BALANCED })
+    }
+
+    @Test
+    fun `editable balloon word bank seeds defaults and supports add edit disable and delete`() = runTest {
+        repository.seedDefaultBalloonWords()
+        val seeded = repository.observeBalloonWordBank().first()
+        assertTrue(seeded.size >= 70)
+        assertTrue(seeded.any { it.vocalizedWord == "مُثَابَرَةٌ" })
+
+        val id = repository.saveBalloonWord(
+            vocalizedWord = "مُبْتَكِرٌ",
+            category = "CHALLENGE_WORDS",
+            difficulty = "ADVANCED",
+        )
+        var current = repository.observeBalloonWordBank().first().first { it.id == id }
+        assertEquals("مبتكر", current.normalizedWord)
+
+        repository.saveBalloonWord(
+            vocalizedWord = "مُبْتَكِرَةٌ",
+            category = "CHALLENGE_WORDS",
+            difficulty = "ADVANCED",
+            enabled = false,
+            existingId = id,
+        )
+        current = repository.observeBalloonWordBank().first().first { it.id == id }
+        assertEquals("مبتكرة", current.normalizedWord)
+        assertFalse(current.enabled)
+
+        repository.deleteBalloonWord(id)
+        assertTrue(repository.observeBalloonWordBank().first().none { it.id == id })
+
+        val defaultWord = repository.observeBalloonWordBank().first().first { it.vocalizedWord == "مُثَابَرَةٌ" }
+        repository.deleteBalloonWord(defaultWord.id)
+        repository.seedDefaultBalloonWords()
+        assertTrue(repository.observeBalloonWordBank().first().none { it.vocalizedWord == "مُثَابَرَةٌ" })
+    }
+
+    @Test
+    fun editing_cannot_disable_final_active_balloon_word() = runTest {
+        // Only two rows are needed to exercise the final-active-word invariant.
+        // Seeding the full production vocabulary here adds dozens of unnecessary DB writes.
+        val firstId = repository.saveBalloonWord(
+            vocalizedWord = "مَدْرَسَةٌ",
+            category = "CHALLENGE_WORDS",
+            difficulty = "BEGINNER",
+        )
+        val finalId = repository.saveBalloonWord(
+            vocalizedWord = "مُعَلِّمٌ",
+            category = "CHALLENGE_WORDS",
+            difficulty = "BEGINNER",
+        )
+
+        repository.setBalloonWordEnabled(firstId, false)
+
+        val finalWord = repository.observeBalloonWordBank().first().single { it.id == finalId }
+        var saveRejected = false
+        try {
+            repository.saveBalloonWord(
+                vocalizedWord = finalWord.vocalizedWord,
+                category = finalWord.category,
+                difficulty = finalWord.difficulty,
+                enabled = false,
+                existingId = finalWord.id,
+            )
+        } catch (_: IllegalArgumentException) {
+            saveRejected = true
+        }
+
+        var toggleRejected = false
+        try {
+            repository.setBalloonWordEnabled(finalId, false)
+        } catch (_: IllegalArgumentException) {
+            toggleRejected = true
+        }
+
+        assertTrue("Editing must preserve the final active word.", saveRejected)
+        assertTrue("Toggling must preserve the final active word.", toggleRejected)
+        assertTrue(repository.observeBalloonWordBank().first().single { it.id == finalId }.enabled)
+    }
+
+    @Test
+    fun balloon_matcher_does_not_merge_taa_marbuta_with_haa() {
+        val entry = BalloonWordEntry(
+            vocalizedWord = "مَدْرَسَةٌ",
+            normalizedWord = "مدرسة",
+            category = BalloonCategory.CHALLENGE_WORDS,
+            isDualForm = false,
+        )
+        assertFalse(BalloonWordMatcher.matches(entry, "مَدْرَسَهُ"))
     }
 
     @Test
@@ -103,9 +222,16 @@ class BalloonGameTest {
     }
 
     @Test
-    fun `balloon viewModel spawns multiple balloons and pops balloon when spoken`() {
+    fun `balloon viewModel spawns multiple balloons and pops balloon when spoken`() = runTest {
         val app = ApplicationProvider.getApplicationContext<Application>()
-        val viewModel = BalloonViewModel(app)
+        val viewModel = BalloonViewModel(
+            application = app,
+            preferences = preferences,
+            repository = repository,
+            speechHelper = FakeBalloonSpeechController(),
+            ttsHelper = FakeBalloonTextToSpeechController(),
+        )
+        viewModelUnderTest = viewModel
 
         viewModel.selectCategory(BalloonCategory.DUAL_FORM)
         viewModel.selectDuration(BalloonDuration.THIRTY_SECONDS)
@@ -160,4 +286,20 @@ class BalloonGameTest {
         assertEquals(0, storySessions.size)
         assertEquals(245, student?.totalPoints)
     }
+}
+
+
+private class FakeBalloonSpeechController : BalloonSpeechController {
+    override var onTranscriptUpdated: ((fullText: String, interimText: String) -> Unit)? = null
+    override var onErrorStatus: ((String) -> Unit)? = null
+    override fun isAvailable(): Boolean = true
+    override fun isOnDeviceSupported(): Boolean = false
+    override fun startListening(preferOffline: Boolean) = Unit
+    override fun stopListening(): String = ""
+}
+
+private class FakeBalloonTextToSpeechController : BalloonTextToSpeechController {
+    override fun speak(text: String): Boolean = true
+    override fun stop() = Unit
+    override fun shutdown() = Unit
 }

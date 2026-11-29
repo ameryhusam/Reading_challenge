@@ -64,6 +64,7 @@ data class BalloonWordEntry(
     val normalizedWord: String,
     val category: BalloonCategory,
     val isDualForm: Boolean,
+    val difficulty: StoryDifficulty = StoryDifficulty.INTERMEDIATE,
 )
 
 data class ActiveBalloon(
@@ -101,6 +102,12 @@ object WordBalloonBank {
             normalizedWord = normalized,
             category = category,
             isDualForm = ArabicTextAnalyzer.detectDualForm(word, normalized),
+            difficulty = when {
+                category == BalloonCategory.CHALLENGE_WORDS -> StoryDifficulty.ADVANCED
+                normalized.length <= 6 -> StoryDifficulty.BEGINNER
+                normalized.length <= 8 -> StoryDifficulty.INTERMEDIATE
+                else -> StoryDifficulty.ADVANCED
+            },
         )
     }
 
@@ -130,6 +137,11 @@ object WordBalloonBank {
                 "عُصْفُورٌ", "مَدْرَسَةٌ", "تِلْمِيذٌ", "شَهَادَةٌ",
                 "جَائِزَةٌ", "إِبْدَاعٌ", "مَعْرِفَةٌ", "مُسْتَقْبَلٌ",
                 "بُسْتَانٌ", "سَعَادَةٌ",
+                // مفردات متقدمة ذات قيمة لغوية وتربوية
+                "مُثَابَرَةٌ", "مَسْؤُولِيَّةٌ", "اسْتِكْشَافٌ", "مُبَادَرَةٌ",
+                "مُتَفَائِلٌ", "مُتَخَصِّصٌ", "مُتَطَوِّعٌ", "تَجْرِبَةٌ",
+                "اِحْتِرَامٌ", "مَوْهِبَةٌ", "تَفَاصِيلُ", "مُتَوَازِنٌ",
+                "اسْتِقْلَالٌ", "مُتَأَلِّقٌ", "مُسْتَشْفًى",
             ).map { entry(it, BalloonCategory.CHALLENGE_WORDS) }
     }
 
@@ -164,6 +176,7 @@ object BalloonWordMatcher {
         val spokenClean = ArabicTextAnalyzer.stripPunctuationOnly(rawSpokenToken)
         val spokenNorm = ArabicTextAnalyzer.normalizeWord(rawSpokenToken)
         if (spokenNorm.isEmpty()) return false
+        if (balloonWord.normalizedWord.lastOrNull() != spokenNorm.lastOrNull()) return false
 
         if (balloonWord.isDualForm && ArabicTextAnalyzer.isDualEndingMismatch(balloonWord.normalizedWord, spokenNorm)) {
             return false

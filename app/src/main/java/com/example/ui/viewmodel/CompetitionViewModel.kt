@@ -91,6 +91,7 @@ class CompetitionViewModel(application: Application) : AndroidViewModel(applicat
     private var liveColoringJob: Job? = null
     private var currentRecordingPath: String? = null
     private var currentSavedSessionId: Long? = null
+    private var currentAssessmentStudentId: Long? = null
 
     init {
         speechHelper.onTranscriptUpdated = { full, interim ->
@@ -122,6 +123,7 @@ class CompetitionViewModel(application: Application) : AndroidViewModel(applicat
     fun loadStory(storyId: Int, defaultDurationSeconds: Int? = null) {
         stopActiveSessionWithoutEvaluation()
         currentSavedSessionId = null
+        currentAssessmentStudentId = null
         viewModelScope.launch {
             val story = repository.getStoryById(storyId) ?: defaultStory
             val savedDuration = defaultDurationSeconds
@@ -215,6 +217,7 @@ class CompetitionViewModel(application: Application) : AndroidViewModel(applicat
         timerJob?.cancel()
         currentRecordingPath = null
         currentSavedSessionId = null
+        currentAssessmentStudentId = null
 
         val state = _uiState.value
         val startRemaining = state.selectedDuration.seconds
@@ -364,7 +367,8 @@ class CompetitionViewModel(application: Application) : AndroidViewModel(applicat
     fun saveAuditedResult() {
         val result = _uiState.value.assessmentResult ?: return
         viewModelScope.launch {
-            val studentId = repository.activeStudentId.firstOrNull() ?: repository.ensureDefaultStudent()
+            val studentId = currentAssessmentStudentId ?: (repository.activeStudentId.firstOrNull() ?: repository.ensureDefaultStudent())
+            currentAssessmentStudentId = studentId
             val existingSessionId = currentSavedSessionId
             currentSavedSessionId = if (existingSessionId != null) {
                 repository.updateAuditedAssessmentResult(existingSessionId, studentId, result)
@@ -387,7 +391,8 @@ class CompetitionViewModel(application: Application) : AndroidViewModel(applicat
     ) {
         viewModelScope.launch {
             val state = _uiState.value
-            val studentId = repository.activeStudentId.firstOrNull() ?: repository.ensureDefaultStudent()
+            val studentId = currentAssessmentStudentId ?: (repository.activeStudentId.firstOrNull() ?: repository.ensureDefaultStudent())
+            currentAssessmentStudentId = studentId
             val (prevBestWpm, prevBestAcc) = repository.getPreviousBestForStory(studentId, state.story.id)
             val sessionsCount = repository.getCompletedSessionsCount(studentId)
             val unlockedBadges = repository.getUnlockedBadgeIdsSnapshot(studentId)

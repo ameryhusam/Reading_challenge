@@ -5,6 +5,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.local.AppDatabase
 import com.example.data.local.BalloonSessionEntity
+import com.example.data.local.BalloonWordEntity
 import com.example.data.local.LocalPreferencesRepository
 import com.example.data.local.ReadingProgressRepository
 import com.example.data.local.ReadingSessionEntity
@@ -47,6 +48,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     )
 
     private val _filterState = MutableStateFlow(LibraryFilterState())
+    private val _wordBankError = MutableStateFlow<String?>(null)
+    val wordBankError: StateFlow<String?> = _wordBankError.asStateFlow()
     val filterState: StateFlow<LibraryFilterState> = _filterState.asStateFlow()
 
     val allStudents: StateFlow<List<StudentProfileEntity>> = repository.allStudents
@@ -116,6 +119,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     val allStories: StateFlow<List<Story>> = repository.observeAllStories()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), StoryLibraryRepository.allStories)
 
+    val balloonWordBank: StateFlow<List<BalloonWordEntity>> = repository.observeBalloonWordBank()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
     val customStories: StateFlow<List<Story>> = repository.observeCustomStories()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
@@ -131,6 +137,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     init {
         viewModelScope.launch {
             repository.ensureDefaultStudent()
+            repository.seedDefaultBalloonWords()
         }
         viewModelScope.launch {
             activeStudent.filterNotNull().collect { student ->
@@ -171,11 +178,43 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             val id = repository.addCustomStory(title, emoji, vocalizedText, difficulty, focus, moral)
             _filterState.value = LibraryFilterState(selectedDifficulty = difficulty)
-            val studentId = repository.activeStudentId.firstOrNull() ?: repository.ensureDefaultStudent()
-            repository.setStudentReadingLevel(studentId, difficulty)
             onSaved(id)
         }
     }
+
+    fun updateCustomStory(story: Story, title: String, emoji: String, text: String, difficulty: StoryDifficulty, focus: StoryFocus, moral: String, onSaved: () -> Unit) {
+        viewModelScope.launch { repository.updateCustomStory(story.id, title, emoji, text, difficulty, focus, moral); onSaved() }
+    }
+
+    fun deleteCustomStory(storyId: Int, onDeleted: () -> Unit) {
+        viewModelScope.launch { repository.deleteCustomStory(storyId); onDeleted() }
+    }
+
+    fun saveBalloonWord(word: String, category: String, difficulty: String, enabled: Boolean, id: Long? = null, onSaved: () -> Unit) {
+        viewModelScope.launch {
+            runCatching { repository.saveBalloonWord(word, category, difficulty, enabled, id) }
+                .onSuccess { _wordBankError.value = null; onSaved() }
+                .onFailure { _wordBankError.value = it.message ?: "تعذّر حفظ الكلمة." }
+        }
+    }
+
+    fun deleteBalloonWord(id: Long) {
+        viewModelScope.launch {
+            _wordBankError.value = null
+            runCatching { repository.deleteBalloonWord(id) }
+                .onFailure { _wordBankError.value = it.message ?: "تعذّر حذف الكلمة." }
+        }
+    }
+
+    fun setBalloonWordEnabled(id: Long, enabled: Boolean) {
+        viewModelScope.launch {
+            _wordBankError.value = null
+            runCatching { repository.setBalloonWordEnabled(id, enabled) }
+                .onFailure { _wordBankError.value = it.message ?: "تعذّر تحديث حالة الكلمة." }
+        }
+    }
+
+    fun clearWordBankError() { _wordBankError.value = null }
 
     fun nextStoryId(currentStoryId: Int): Int {
         val stories = allStories.value

@@ -14,7 +14,12 @@ import kotlinx.coroutines.flow.map
 
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "reader_prefs")
 
-class LocalPreferencesRepository(private val context: Context) {
+class LocalPreferencesRepository(
+    context: Context,
+    dataStoreOverride: DataStore<Preferences>? = null,
+) {
+    // Production uses the existing application-scoped store; tests can supply a private store.
+    private val store: DataStore<Preferences> = dataStoreOverride ?: context.dataStore
 
     private object Keys {
         val ACTIVE_STUDENT_ID = longPreferencesKey("active_student_id")
@@ -34,114 +39,114 @@ class LocalPreferencesRepository(private val context: Context) {
         val ASSESSMENT_ACCURACY_MODE = stringPreferencesKey("assessment_accuracy_mode")
     }
 
-    val activeStudentId: Flow<Long?> = context.dataStore.data.map { prefs ->
+    val activeStudentId: Flow<Long?> = store.data.map { prefs ->
         prefs[Keys.ACTIVE_STUDENT_ID]
     }
 
-    val showWordNumbers: Flow<Boolean> = context.dataStore.data.map { prefs ->
+    val showWordNumbers: Flow<Boolean> = store.data.map { prefs ->
         prefs[Keys.SHOW_WORD_NUMBERS] ?: true
     }
 
-    val fontSizeSp: Flow<Int> = context.dataStore.data.map { prefs ->
+    val fontSizeSp: Flow<Int> = store.data.map { prefs ->
         prefs[Keys.FONT_SIZE_SP] ?: 26
     }
 
-    val defaultDurationSeconds: Flow<Int> = context.dataStore.data.map { prefs ->
+    val defaultDurationSeconds: Flow<Int> = store.data.map { prefs ->
         prefs[Keys.DEFAULT_DURATION_SECONDS] ?: 60
     }
 
-    val engineMode: Flow<String> = context.dataStore.data.map { prefs ->
+    val engineMode: Flow<String> = store.data.map { prefs ->
         prefs[Keys.ENGINE_MODE] ?: "AUTO_SPEECH"
     }
 
-    val preferOfflineSpeech: Flow<Boolean> = context.dataStore.data.map { prefs ->
+    val preferOfflineSpeech: Flow<Boolean> = store.data.map { prefs ->
         prefs[Keys.PREFER_OFFLINE_SPEECH] ?: true
     }
 
-    val liveColoringEnabled: Flow<Boolean> = context.dataStore.data.map { prefs ->
+    val liveColoringEnabled: Flow<Boolean> = store.data.map { prefs ->
         prefs[Keys.LIVE_COLORING_ENABLED] ?: true
     }
 
-    val balloonCategory: Flow<String> = context.dataStore.data.map { it[Keys.BALLOON_CATEGORY] ?: "ALL" }
-    val balloonSpeed: Flow<String> = context.dataStore.data.map { it[Keys.BALLOON_SPEED] ?: "MEDIUM" }
-    val balloonDuration: Flow<Int> = context.dataStore.data.map { it[Keys.BALLOON_DURATION] ?: 60 }
-    val balloonDifficulty: Flow<String> = context.dataStore.data.map { it[Keys.BALLOON_DIFFICULTY] ?: "BALANCED" }
-    val balloonLevel: Flow<String> = context.dataStore.data.map { it[Keys.BALLOON_LEVEL] ?: "BEGINNER" }
-    val balloonFontStyle: Flow<String> = context.dataStore.data.map { it[Keys.BALLOON_FONT_STYLE] ?: "AMIRI" }
-    val balloonFontSize: Flow<Int> = context.dataStore.data.map { it[Keys.BALLOON_FONT_SIZE] ?: 26 }
-    val assessmentAccuracyMode: Flow<String> = context.dataStore.data.map { it[Keys.ASSESSMENT_ACCURACY_MODE] ?: "HIGH" }
+    val balloonCategory: Flow<String> = store.data.map { it[Keys.BALLOON_CATEGORY] ?: "ALL" }
+    val balloonSpeed: Flow<String> = store.data.map { it[Keys.BALLOON_SPEED] ?: "MEDIUM" }
+    val balloonDuration: Flow<Int> = store.data.map { it[Keys.BALLOON_DURATION] ?: 60 }
+    val balloonDifficulty: Flow<String> = store.data.map { it[Keys.BALLOON_DIFFICULTY] ?: "BALANCED" }
+    val balloonLevel: Flow<String> = store.data.map { it[Keys.BALLOON_LEVEL] ?: "BEGINNER" }
+    val balloonFontStyle: Flow<String> = store.data.map { it[Keys.BALLOON_FONT_STYLE] ?: "AMIRI" }
+    val balloonFontSize: Flow<Int> = store.data.map { it[Keys.BALLOON_FONT_SIZE] ?: 26 }
+    val assessmentAccuracyMode: Flow<String> = store.data.map { it[Keys.ASSESSMENT_ACCURACY_MODE] ?: "HIGH" }
 
     suspend fun setBalloonCategory(value: String) {
         require(value in setOf("ALL", "DUAL_FORM", "SHADDAH_TANWEEN", "CHALLENGE_WORDS"))
-        context.dataStore.edit { it[Keys.BALLOON_CATEGORY] = value }
+        store.edit { it[Keys.BALLOON_CATEGORY] = value }
     }
 
     suspend fun setBalloonSpeed(value: String) {
         require(value in setOf("SLOW", "MEDIUM", "FAST"))
-        context.dataStore.edit { it[Keys.BALLOON_SPEED] = value }
+        store.edit { it[Keys.BALLOON_SPEED] = value }
     }
 
     suspend fun setBalloonDuration(value: Int) {
         require(value in setOf(30, 60, 120))
-        context.dataStore.edit { it[Keys.BALLOON_DURATION] = value }
+        store.edit { it[Keys.BALLOON_DURATION] = value }
     }
 
     suspend fun setBalloonDifficulty(value: String) {
         require(value in setOf("RELAXED", "BALANCED", "CHALLENGE"))
-        context.dataStore.edit { it[Keys.BALLOON_DIFFICULTY] = value }
+        store.edit { it[Keys.BALLOON_DIFFICULTY] = value }
     }
 
     suspend fun setBalloonLevel(value: String) {
         require(value in setOf("BEGINNER", "INTERMEDIATE", "ADVANCED"))
-        context.dataStore.edit { it[Keys.BALLOON_LEVEL] = value }
+        store.edit { it[Keys.BALLOON_LEVEL] = value }
     }
 
     suspend fun setBalloonFontStyle(value: String) {
         require(value in setOf("AMIRI", "SYSTEM"))
-        context.dataStore.edit { it[Keys.BALLOON_FONT_STYLE] = value }
+        store.edit { it[Keys.BALLOON_FONT_STYLE] = value }
     }
 
     suspend fun setAssessmentAccuracyMode(value: String) {
         require(value in setOf("HIGH", "BASE_WORDS_ONLY"))
-        context.dataStore.edit { it[Keys.ASSESSMENT_ACCURACY_MODE] = value }
+        store.edit { it[Keys.ASSESSMENT_ACCURACY_MODE] = value }
     }
 
     suspend fun setBalloonFontSize(value: Int) {
-        context.dataStore.edit { it[Keys.BALLOON_FONT_SIZE] = value.coerceIn(22, 36) }
+        store.edit { it[Keys.BALLOON_FONT_SIZE] = value.coerceIn(22, 36) }
     }
 
     suspend fun setDefaultDurationSeconds(seconds: Int) {
         require(seconds in setOf(0, 60, 120, 180))
-        context.dataStore.edit { prefs -> prefs[Keys.DEFAULT_DURATION_SECONDS] = seconds }
+        store.edit { prefs -> prefs[Keys.DEFAULT_DURATION_SECONDS] = seconds }
     }
 
     suspend fun setEngineMode(mode: String) {
         require(mode in setOf("AUTO_SPEECH", "AUDIO_RECORD_ONLY"))
-        context.dataStore.edit { prefs -> prefs[Keys.ENGINE_MODE] = mode }
+        store.edit { prefs -> prefs[Keys.ENGINE_MODE] = mode }
     }
 
     suspend fun setPreferOfflineSpeech(preferOffline: Boolean) {
-        context.dataStore.edit { prefs -> prefs[Keys.PREFER_OFFLINE_SPEECH] = preferOffline }
+        store.edit { prefs -> prefs[Keys.PREFER_OFFLINE_SPEECH] = preferOffline }
     }
 
     suspend fun setLiveColoringEnabled(enabled: Boolean) {
-        context.dataStore.edit { prefs -> prefs[Keys.LIVE_COLORING_ENABLED] = enabled }
+        store.edit { prefs -> prefs[Keys.LIVE_COLORING_ENABLED] = enabled }
     }
 
     suspend fun setActiveStudentId(studentId: Long) {
-        context.dataStore.edit { prefs ->
+        store.edit { prefs ->
             prefs[Keys.ACTIVE_STUDENT_ID] = studentId
         }
     }
 
     suspend fun setShowWordNumbers(show: Boolean) {
-        context.dataStore.edit { prefs ->
+        store.edit { prefs ->
             prefs[Keys.SHOW_WORD_NUMBERS] = show
         }
     }
 
     suspend fun setFontSizeSp(sizeSp: Int) {
-        context.dataStore.edit { prefs ->
+        store.edit { prefs ->
             prefs[Keys.FONT_SIZE_SP] = sizeSp.coerceIn(20, 38)
         }
     }

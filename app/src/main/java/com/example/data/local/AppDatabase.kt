@@ -16,8 +16,9 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         BalloonSessionEntity::class,
         CustomStoryEntity::class,
         WordPracticeEntity::class,
+        BalloonWordEntity::class,
     ],
-    version = 5,
+    version = 7,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -28,6 +29,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun balloonSessionDao(): BalloonSessionDao
     abstract fun customStoryDao(): CustomStoryDao
     abstract fun wordPracticeDao(): WordPracticeDao
+    abstract fun balloonWordDao(): BalloonWordDao
 
     companion object {
         val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -104,6 +106,49 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS balloon_word_bank (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        vocalizedWord TEXT NOT NULL,
+                        normalizedWord TEXT NOT NULL,
+                        category TEXT NOT NULL,
+                        difficulty TEXT NOT NULL,
+                        enabled INTEGER NOT NULL,
+                        createdAt INTEGER NOT NULL,
+                        updatedAt INTEGER NOT NULL
+                    )
+                """.trimIndent())
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_balloon_word_bank_normalizedWord ON balloon_word_bank(normalizedWord)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_balloon_word_bank_enabled_category_difficulty ON balloon_word_bank(enabled, category, difficulty)")
+            }
+        }
+
+        // Rebuild stored normalized words using the stricter Arabic orthographic rules.
+        // This preserves distinct final letters (ة/ه and ى/ي) in existing learner data.
+        val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                listOf("word_practice_items", "balloon_word_bank").forEach { table ->
+                    val updates = mutableListOf<Pair<Long, String>>()
+                    db.query("SELECT id, vocalizedWord FROM $table").use { cursor ->
+                        while (cursor.moveToNext()) {
+                            updates.add(
+                                cursor.getLong(0) to
+                                    com.example.domain.arabic.ArabicTextAnalyzer.normalizeWord(cursor.getString(1)),
+                            )
+                        }
+                    }
+                    updates.forEach { (id, normalized) ->
+                        db.execSQL(
+                            "UPDATE $table SET normalizedWord = ? WHERE id = ?",
+                            arrayOf<Any>(normalized, id),
+                        )
+                    }
+                }
+            }
+        }
+
         @Volatile
         private var INSTANCE: AppDatabase? = null
 
@@ -114,7 +159,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "tahaddi_alqiraah_db",
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
                     .build()
                     .also { INSTANCE = it }
             }
