@@ -76,7 +76,7 @@ data class BalloonUiState(
     val isTrainingListening: Boolean = false,
 )
 
-class BalloonViewModel(
+class BalloonViewModel @JvmOverloads constructor(
     application: Application,
     private val preferences: LocalPreferencesRepository = LocalPreferencesRepository(application),
     private val repository: ReadingProgressRepository = ReadingProgressRepository(
