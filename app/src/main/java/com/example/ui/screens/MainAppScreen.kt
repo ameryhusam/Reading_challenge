@@ -389,6 +389,7 @@ fun MainAppScreen(
                                 onSubmitManualWord = balloonViewModel::submitManualWord,
                                 onSpeakWord = balloonViewModel::speakWord,
                                 onDismissSummary = balloonViewModel::dismissSummary,
+                                onOpenWordTraining = { navController.navigate(ROUTE_WORD_TRAINING) },
                             )
                         }
 
