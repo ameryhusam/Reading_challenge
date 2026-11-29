@@ -391,7 +391,7 @@ fun MainAppScreen(
                                 words = balloonWordBank,
                                 errorMessage = wordBankError,
                                 onClearError = appViewModel::clearWordBankError,
-                                onSave = appViewModel::saveBalloonWord,
+                                onSave = { word, category, difficulty, enabled, id, onSaved -> appViewModel.saveBalloonWord(word, category, difficulty, enabled, id, onSaved) },
                                 onDelete = appViewModel::deleteBalloonWord,
                                 onToggleEnabled = appViewModel::setBalloonWordEnabled,
                                 onBack = { navController.popBackStack() },
