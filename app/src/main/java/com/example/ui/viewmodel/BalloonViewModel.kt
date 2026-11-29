@@ -576,10 +576,11 @@ class BalloonViewModel(application: Application) : AndroidViewModel(application)
         nowMillis: Long,
     ): ActiveBalloon {
         val enabledWords = editableWordBank
-        val categoryWords = if (category == BalloonCategory.ALL) enabledWords else enabledWords.filter { it.category == category }
-        val bank = categoryWords.filter { word ->
-            word.difficulty.levelNumber <= level.levelNumber
-        }.ifEmpty { categoryWords }.ifEmpty { enabledWords }.ifEmpty { WordBalloonBank.allWords }
+        val levelWords = enabledWords.filter { it.difficulty.levelNumber <= level.levelNumber }
+        val categoryWords = if (category == BalloonCategory.ALL) levelWords else levelWords.filter { it.category == category }
+        // If a category has no words at this level, use other enabled words at the same level.
+        // Only fall back to all enabled words when the manager has configured no words for this level.
+        val bank = categoryWords.ifEmpty { levelWords }.ifEmpty { enabledWords }.ifEmpty { WordBalloonBank.allWords }
         val activeNormalized = existing.map { it.word.normalizedWord }.toSet()
         val available = bank.filter { entry ->
             val cooldownAt = recentWordCooldowns[entry.normalizedWord] ?: 0L
