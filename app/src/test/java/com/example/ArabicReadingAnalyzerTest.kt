@@ -5,6 +5,7 @@ import com.example.domain.arabic.ArabicTextAnalyzer
 import com.example.domain.arabic.LocalArabicReadingAnalyzer
 import com.example.domain.arabic.ReadingEvaluationInput
 import com.example.domain.model.ErrorCategory
+import com.example.domain.model.AssessmentAccuracyMode
 import com.example.domain.model.Story
 import com.example.domain.model.StoryDifficulty
 import com.example.domain.model.StoryFocus
@@ -66,8 +67,55 @@ class ArabicReadingAnalyzerTest {
         assertEquals(0, result.wrongWordsCount)
         assertTrue(result.wordEvaluations[0].isCorrect)
         assertTrue(result.wordEvaluations[0].isMinorError)
-        assertEquals(ErrorCategory.MINOR_TASHKEEL, result.wordEvaluations[0].errorCategory)
+        assertEquals(ErrorCategory.HARAKAT, result.wordEvaluations[0].errorCategory)
         assertTrue(result.wordEvaluations[1].isCorrect)
+    }
+
+    @Test
+    fun `high accuracy identifies shaddah mismatch separately`() = runTest {
+        val vocalized = "مُدَرِّسٌ"
+        val story = Story(
+            id = 103, title = "اختبار التشكيل", emoji = "📖",
+            difficulty = StoryDifficulty.BEGINNER, length = StoryLength.SHORT,
+            focus = StoryFocus.SHADDAH_TANWEEN, moral = "",
+            vocalizedText = vocalized,
+            tokens = ArabicTextAnalyzer.tokenizeVocalizedStory(vocalized),
+        )
+        val high = analyzer.evaluate(
+            ReadingEvaluationInput(
+                story = story, spokenTranscript = "مُدَرَسٌ", elapsedSeconds = 8,
+                durationModeSeconds = 0, previousBestWpm = 0, previousBestAccuracy = 0,
+                completedSessionsCount = 0, alreadyUnlockedBadgeIds = emptySet(),
+                assessmentAccuracyMode = AssessmentAccuracyMode.HIGH,
+            ),
+        )
+        assertEquals(ErrorCategory.SHADDAH, high.wordEvaluations.single().errorCategory)
+        assertTrue(high.wordEvaluations.single().isMinorError)
+        assertEquals(1, high.correctWordsCount)
+        assertEquals(0, high.wrongWordsCount)
+    }
+
+    @Test
+    fun `base word mode ignores diacritic mismatch when letters are correct`() = runTest {
+        val vocalized = "كَتَبَ"
+        val story = Story(
+            id = 104, title = "اختبار الدقة المنخفضة", emoji = "📖",
+            difficulty = StoryDifficulty.BEGINNER, length = StoryLength.SHORT,
+            focus = StoryFocus.GENERAL_FLUENCY, moral = "",
+            vocalizedText = vocalized,
+            tokens = ArabicTextAnalyzer.tokenizeVocalizedStory(vocalized),
+        )
+        val result = analyzer.evaluate(
+            ReadingEvaluationInput(
+                story = story, spokenTranscript = "كُتِبَ", elapsedSeconds = 8,
+                durationModeSeconds = 0, previousBestWpm = 0, previousBestAccuracy = 0,
+                completedSessionsCount = 0, alreadyUnlockedBadgeIds = emptySet(),
+                assessmentAccuracyMode = AssessmentAccuracyMode.BASE_WORDS_ONLY,
+            ),
+        )
+        assertEquals(1, result.correctWordsCount)
+        assertTrue(result.wordEvaluations.none { it.isMinorError })
+        assertEquals(null, result.wordEvaluations.single().errorCategory)
     }
 
     @Test
