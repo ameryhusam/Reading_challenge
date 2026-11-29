@@ -6,9 +6,9 @@ import android.util.Log
 import java.util.Locale
 
 interface BalloonTextToSpeechController {
-    override fun speak(text: String): Boolean
-    override fun stop()
-    override fun shutdown()
+    fun speak(text: String): Boolean
+    fun stop()
+    fun shutdown()
 }
 
 /** Android TextToSpeech adapter used by the production application. */
@@ -32,18 +32,18 @@ class ArabicTtsHelper(context: Context) : BalloonTextToSpeechController {
         }
     }
 
-    fun speak(text: String): Boolean {
+    override fun speak(text: String): Boolean {
         val engine = tts ?: return false
         if (!isReady) return false
         engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, "tts_${System.currentTimeMillis()}")
         return true
     }
 
-    fun stop() {
+    override fun stop() {
         tts?.stop()
     }
 
-    fun shutdown() {
+    override fun shutdown() {
         tts?.stop()
         tts?.shutdown()
         tts = null
