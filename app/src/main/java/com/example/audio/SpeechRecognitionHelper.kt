@@ -17,7 +17,17 @@ import android.util.Log
  * - Falls back to standard SpeechRecognizer with EXTRA_PREFER_OFFLINE when offline is requested.
  * - Automatically restarts between reading pauses without interrupting the student.
  */
-class SpeechRecognitionHelper(private val context: Context) {
+interface BalloonSpeechController {
+    override var onTranscriptUpdated: ((fullText: String, interimText: String) -> Unit)?
+    override var onErrorStatus: ((String) -> Unit)?
+    override fun isAvailable(): Boolean
+    override fun isOnDeviceSupported(): Boolean
+    override fun startListening(preferOffline: Boolean)
+    override fun stopListening(): String
+}
+
+/** Android SpeechRecognizer adapter used by the production application. */
+class SpeechRecognitionHelper(private val context: Context) : BalloonSpeechController {
 
     private var speechRecognizer: SpeechRecognizer? = null
     private var shouldContinue = false
