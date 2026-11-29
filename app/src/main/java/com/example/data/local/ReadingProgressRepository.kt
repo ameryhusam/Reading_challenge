@@ -3,6 +3,7 @@ package com.example.data.local
 import androidx.room.withTransaction
 import com.example.domain.model.BalloonRoundSummary
 import com.example.domain.model.ErrorCategory
+import com.example.domain.model.AssessmentAccuracyMode
 import com.example.domain.model.ReadingAssessmentResult
 import com.example.domain.model.Story
 import com.example.domain.model.StoryDifficulty
@@ -95,6 +96,7 @@ class ReadingProgressRepository(
     val engineMode: Flow<String> = prefs.engineMode
     val preferOfflineSpeech: Flow<Boolean> = prefs.preferOfflineSpeech
     val liveColoringEnabled: Flow<Boolean> = prefs.liveColoringEnabled
+    val assessmentAccuracyMode: Flow<String> = prefs.assessmentAccuracyMode
 
     fun observeStudent(studentId: Long): Flow<StudentProfileEntity?> =
         studentDao.observeStudentById(studentId)
@@ -183,6 +185,7 @@ class ReadingProgressRepository(
     suspend fun setEngineMode(mode: String) = prefs.setEngineMode(mode)
     suspend fun setPreferOfflineSpeech(preferOffline: Boolean) = prefs.setPreferOfflineSpeech(preferOffline)
     suspend fun setLiveColoringEnabled(enabled: Boolean) = prefs.setLiveColoringEnabled(enabled)
+    suspend fun setAssessmentAccuracyMode(mode: AssessmentAccuracyMode) = prefs.setAssessmentAccuracyMode(mode.name)
 
     suspend fun getPreviousBestForStory(studentId: Long, storyId: Int): Pair<Int, Int> {
         val sessions = sessionDao.getSessionsForStory(studentId, storyId)
