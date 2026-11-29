@@ -145,6 +145,20 @@ class ReadingProgressRepository(
         return defaultId
     }
 
+    suspend fun updateStudentProfile(studentId: Long, name: String, avatarEmoji: String, age: Int) {
+        val student = studentDao.getStudentById(studentId)
+            ?: throw IllegalStateException("Student profile not found: $studentId")
+        val trimmed = name.trim()
+        require(trimmed.isNotEmpty()) { "Student name cannot be empty." }
+        studentDao.updateStudent(
+            student.copy(
+                name = trimmed,
+                avatarEmoji = avatarEmoji,
+                age = age.coerceIn(7, 12),
+            ),
+        )
+    }
+
     suspend fun createAndSelectStudent(name: String, avatarEmoji: String, age: Int): Long {
         val trimmed = name.trim().ifEmpty { "قَارِئٌ جَدِيدٌ" }
         val newId = studentDao.insertStudent(
