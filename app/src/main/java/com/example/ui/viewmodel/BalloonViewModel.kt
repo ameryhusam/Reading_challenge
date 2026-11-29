@@ -481,8 +481,9 @@ class BalloonViewModel(application: Application) : AndroidViewModel(application)
         if (raw.isBlank() || raw == trainingLastTranscript) return
         trainingLastTranscript = raw
         val target = _uiState.value.trainingWord ?: return
-        val spoken = raw.split(Regex("\\s+")).lastOrNull().orEmpty()
-        val wasCorrect = ArabicTextAnalyzer.normalizeWord(spoken) == target.normalizedWord
+        val wasCorrect = raw.split(Regex("\\s+")).any { token ->
+            ArabicTextAnalyzer.normalizeWord(token) == target.normalizedWord
+        }
         viewModelScope.launch {
             val studentId = repository.activeStudentId.firstOrNull() ?: repository.ensureDefaultStudent()
             val updated = repository.recordWordTrainingAttempt(studentId, target.normalizedWord, wasCorrect)
