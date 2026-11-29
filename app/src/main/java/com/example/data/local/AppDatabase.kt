@@ -15,7 +15,8 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         UnlockedBadgeEntity::class,
         BalloonSessionEntity::class,
         CustomStoryEntity::class,
-        WordPracticeEntity::class,\n        BalloonWordEntity::class,
+        WordPracticeEntity::class,
+        BalloonWordEntity::class,
     ],
     version = 6,
     exportSchema = false,
@@ -27,7 +28,8 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun badgeDao(): BadgeDao
     abstract fun balloonSessionDao(): BalloonSessionDao
     abstract fun customStoryDao(): CustomStoryDao
-    abstract fun wordPracticeDao(): WordPracticeDao\n    abstract fun balloonWordDao(): BalloonWordDao
+    abstract fun wordPracticeDao(): WordPracticeDao
+    abstract fun balloonWordDao(): BalloonWordDao
 
     companion object {
         val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -101,6 +103,25 @@ abstract class AppDatabase : RoomDatabase() {
                 )
                 db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_word_practice_items_studentId_normalizedWord ON word_practice_items(studentId, normalizedWord)")
                 db.execSQL("CREATE INDEX IF NOT EXISTS index_word_practice_items_studentId_mastered_missCount ON word_practice_items(studentId, mastered, missCount)")
+            }
+        }
+
+        val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS balloon_word_bank (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        vocalizedWord TEXT NOT NULL,
+                        normalizedWord TEXT NOT NULL,
+                        category TEXT NOT NULL,
+                        difficulty TEXT NOT NULL,
+                        enabled INTEGER NOT NULL,
+                        createdAt INTEGER NOT NULL,
+                        updatedAt INTEGER NOT NULL
+                    )
+                """.trimIndent())
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_balloon_word_bank_normalizedWord ON balloon_word_bank(normalizedWord)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_balloon_word_bank_enabled_category_difficulty ON balloon_word_bank(enabled, category, difficulty)")
             }
         }
 
