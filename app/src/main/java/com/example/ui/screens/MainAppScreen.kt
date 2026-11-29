@@ -165,6 +165,7 @@ fun MainAppScreen(
     val engineMode by appViewModel.engineMode.collectAsStateWithLifecycle()
     val preferOfflineSpeech by appViewModel.preferOfflineSpeech.collectAsStateWithLifecycle()
     val liveColoringEnabled by appViewModel.liveColoringEnabled.collectAsStateWithLifecycle()
+    val assessmentAccuracyMode by appViewModel.assessmentAccuracyMode.collectAsStateWithLifecycle()
     val allStories by appViewModel.allStories.collectAsStateWithLifecycle()
     val selectedReadingLevel = runCatching { com.example.domain.model.StoryDifficulty.valueOf(activeStudent?.readingLevel ?: "BEGINNER") }
         .getOrDefault(com.example.domain.model.StoryDifficulty.BEGINNER)
@@ -416,6 +417,7 @@ fun MainAppScreen(
                                 preferOfflineSpeech = preferOfflineSpeech,
                                 liveColoringEnabled = liveColoringEnabled,
                                 balloonUiState = balloonUiState,
+                                assessmentAccuracyMode = assessmentAccuracyMode,
                                 onToggleWordNumbers = appViewModel::setShowWordNumbers,
                                 onAdjustFontSize = appViewModel::adjustFontSize,
                                 onSelectDuration = appViewModel::setDefaultDurationSeconds,
@@ -430,6 +432,7 @@ fun MainAppScreen(
                                 onSelectBalloonFontStyle = balloonViewModel::selectBalloonFontStyle,
                                 onAdjustBalloonFontSize = balloonViewModel::adjustBalloonFontSize,
                                 onToggleBalloonOffline = balloonViewModel::setPreferOfflineSpeech,
+                                onSelectAssessmentAccuracyMode = appViewModel::setAssessmentAccuracyMode,
                             )
                         }
 
