@@ -123,7 +123,15 @@ fun LibraryScreen(
                     modifier = Modifier.fillMaxWidth().testTag("custom_story_card_${story.id}"),
                 ) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(story.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(story.emoji + " " + story.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                            IconButton(onClick = { onEditStory(story) }, modifier = Modifier.testTag("edit_story_" + story.id)) {
+                                Icon(Icons.Filled.Edit, contentDescription = "تعديل القصة")
+                            }
+                            IconButton(onClick = { pendingDelete = story }, modifier = Modifier.testTag("delete_story_" + story.id)) {
+                                Icon(Icons.Filled.Delete, contentDescription = "حذف القصة", tint = MaterialTheme.colorScheme.error)
+                            }
+                        }
                         Text(
                             story.vocalizedText,
                             style = MaterialTheme.typography.bodyMedium,
@@ -143,5 +151,14 @@ fun LibraryScreen(
             }
         }
         item { Spacer(Modifier.height(12.dp)) }
+    }
+    pendingDelete?.let { story ->
+        AlertDialog(
+            onDismissRequest = { pendingDelete = null },
+            title = { Text("حذف القصة؟") },
+            text = { Text("سيتم حذف «" + story.title + "» من مكتبتك. لا يمكن التراجع عن هذا الإجراء.") },
+            confirmButton = { TextButton(onClick = { onDeleteStory(story); pendingDelete = null }) { Text("حذف") } },
+            dismissButton = { TextButton(onClick = { pendingDelete = null }) { Text("إلغاء") } },
+        )
     }
 }
