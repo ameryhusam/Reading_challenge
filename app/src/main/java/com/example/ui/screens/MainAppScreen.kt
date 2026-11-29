@@ -359,6 +359,7 @@ fun MainAppScreen(
                         composable(ROUTE_COMPETITION) {
                             CompetitionHubScreen(
                                 activeStudent = activeStudent,
+                                allStories = allStories,
                                 onStartChallenge = { storyId, durationSec ->
                                     openReader(storyId, durationSec)
                                 },
