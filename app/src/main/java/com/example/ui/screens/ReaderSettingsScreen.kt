@@ -60,7 +60,6 @@ fun ReaderSettingsScreen(
     onSelectBalloonLevel: (StoryDifficulty) -> Unit,
     onSelectBalloonFontStyle: (BalloonFontStyle) -> Unit,
     onAdjustBalloonFontSize: (Int) -> Unit,
-    onToggleBalloonOffline: (Boolean) -> Unit,
     onSelectAssessmentAccuracyMode: (AssessmentAccuracyMode) -> Unit,
 ) {
     Column(
