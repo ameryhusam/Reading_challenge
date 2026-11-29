@@ -190,6 +190,12 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun updateStudentProfile(studentId: Long, name: String, avatarEmoji: String, age: Int) {
+        viewModelScope.launch {
+            repository.updateStudentProfile(studentId, name, avatarEmoji, age)
+        }
+    }
+
     fun createStudent(name: String, avatarEmoji: String, age: Int) {
         viewModelScope.launch {
             repository.createAndSelectStudent(name, avatarEmoji, age)
