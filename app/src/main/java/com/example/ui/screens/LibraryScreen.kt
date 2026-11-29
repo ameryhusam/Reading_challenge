@@ -71,7 +71,6 @@ fun LibraryScreen(
     onDifficultySelected: (StoryDifficulty?) -> Unit,
     onLengthSelected: (StoryLength?) -> Unit,
     onOpenStory: (storyId: Int, defaultDurationSec: Int?) -> Unit,
-    onOpenCompetitionHub: () -> Unit,
     onAddStory: () -> Unit,
     onChooseLevel: () -> Unit,
     modifier: Modifier = Modifier,
@@ -132,28 +131,15 @@ fun LibraryScreen(
                             }
                             Spacer(modifier = Modifier.height(8.dp))
                             Text(
-                                text = "مَكْتَبَةُ الْقِصَصِ الْمُشَكَّلَةِ (${stories.size} قِصَّةً)",
+                                text = "مَكْتَبَةُ الْقِصَصِ (${stories.size} قِصَّةً)",
                                 style = MaterialTheme.typography.headlineMedium,
                                 color = Color.White,
                             )
                             Text(
-                                text = "ثَلَاثَةُ مُسْتَوَيَاتٍ لِتَدَرُّجِ الْقِرَاءَةِ وَإِتْقَانِ التَّشْكِيلِ.",
+                                text = "أَضِفْ قِصَصَكَ وَنَظِّمْهَا حَسَبَ الْمُسْتَوَى وَمَهَارَةِ الْقِرَاءَةِ.",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = Color.White.copy(alpha = 0.92f),
                             )
-                        }
-                        Button(
-                            onClick = onOpenCompetitionHub,
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = WarmAmber,
-                                contentColor = Color(0xFF0F172A),
-                            ),
-                            shape = RoundedCornerShape(14.dp),
-                            modifier = Modifier.testTag("hero_start_competition_btn"),
-                        ) {
-                            Icon(Icons.Filled.Speed, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("ادْخُلْ سَاحَةَ الْمُسَابَقَةِ", style = MaterialTheme.typography.labelLarge)
                         }
                     }
                 }
