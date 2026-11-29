@@ -44,7 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.local.StudentProfileEntity
 
-private val AVATAR_CHOICES = listOf("🦁", "🐰", "🦋", "🦉", "🚀", "🌟", "🐼", "🦊")
+private val AVATAR_CHOICES = listOf("🦁", "🐰", "🦋", "🦉", "🌟", "🐼", "🦊")
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
