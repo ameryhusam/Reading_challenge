@@ -46,3 +46,11 @@ Android speech recognition commonly returns Arabic text without short-vowel mark
 - The first-launch profile prompt asks for the young reader's name. It updates the existing placeholder profile rather than replacing it, preserving the profile's existing progress and history.
 - Tashkeel assessment has two modes: **High accuracy** (default) distinguishes harakah, shaddah, and tanween notes when the transcript contains vocalization or when manually reviewed; **Base-word only** ignores short-vowel differences when the base word is read correctly. Automatic speech recognition often omits short vowels, so it cannot independently verify them in an unvocalized transcript.
 - The app navigation separates the Story Library, Competition, Balloon Game, Word Training, Achievements, and Settings. The Library remains focused on story browsing and adding stories.
+
+## إدارة المكتبة وقاموس البالونات
+
+- المكتبة مساحة لإدارة القصص المضافة: إنشاء قصة، تعديل عنوانها ونصها ومستواها ومسارها التعليمي، وحذفها بعد التأكيد. القصص الأصلية المضمنة لا تظهر ضمن قائمة الإدارة ولا يمكن حذفها.
+- قاموس البالونات محفوظ محلياً في Room ويمكن إضافة الكلمات وتعديلها وحذفها أو تعطيل ظهورها مؤقتاً. يمنع التطبيق التكرار بعد تطبيع الكلمة، ويحافظ على كلمة نشطة واحدة على الأقل حتى لا تصبح الجولة بلا مفردات.
+- تُحمّل اللعبة الكلمات النشطة من القاموس، وتطبق فلاتر التصنيف ومستوى الصعوبة. أضيفت مفردات تحدٍّ عربية متقدمة مثل المثابرة والاستكشاف والمسؤولية والمبادرة.
+- يحتفظ عرض البالونات بلوحة النص عالية التباين وتدرجات الألوان الستة، ويعرض زهرة ونجمة واحتفالاً عند القراءة الصحيحة. في ملخص الجولة يمكن الضغط على كل كلمة فائتة لسماع نطقها، أو فتح تدريب الكلمات.
+- تمت إضافة ترحيل Room من الإصدار 5 إلى 6 لإنشاء جدول قاموس الكلمات دون حذف بيانات المستخدم السابقة.
