@@ -111,6 +111,8 @@ class ReadingProgressRepository(
     suspend fun saveBalloonWord(vocalizedWord: String, category: String, difficulty: String, enabled: Boolean = true, existingId: Long? = null): Long {
         val clean = vocalizedWord.trim()
         require(clean.isNotBlank()) { "Word cannot be empty." }
+        require(clean.none { it.isWhitespace() }) { "Enter one word at a time." }
+        require(clean.any { it in '\u0621'..'\u064A' }) { "Enter an Arabic word." }
         val normalized = ArabicTextAnalyzer.normalizeWord(clean)
         require(normalized.isNotBlank()) { "Enter a valid Arabic word." }
         require(category in setOf("DUAL_FORM", "SHADDAH_TANWEEN", "CHALLENGE_WORDS")) { "Invalid word category." }
