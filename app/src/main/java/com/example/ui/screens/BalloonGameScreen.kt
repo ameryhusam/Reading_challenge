@@ -124,6 +124,7 @@ fun BalloonGameScreen(
     onSubmitManualWord: (String) -> Unit,
     onSpeakWord: (String) -> Unit,
     onDismissSummary: () -> Unit,
+    onOpenWordTraining: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     BackHandler(enabled = uiState.isPlaying) {
@@ -176,6 +177,7 @@ fun BalloonGameScreen(
                 onSpeakWord = onSpeakWord,
                 onPlayAgain = { requestMicAndStart() },
                 onBackToSetup = onDismissSummary,
+                onOpenWordTraining = onOpenWordTraining,
                 modifier = modifier,
             )
         }
@@ -877,6 +879,7 @@ private fun BalloonSummaryView(
     onSpeakWord: (String) -> Unit,
     onPlayAgain: () -> Unit,
     onBackToSetup: () -> Unit,
+    onOpenWordTraining: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     LazyColumn(
@@ -976,6 +979,19 @@ private fun BalloonSummaryView(
                             }
                         }
                     }
+                }
+            }
+        }
+
+        if (summary.missedWords.isNotEmpty()) {
+            item {
+                Button(
+                    onClick = onOpenWordTraining,
+                    modifier = Modifier.fillMaxWidth().height(52.dp).testTag("summary_open_word_training"),
+                    colors = ButtonDefaults.buttonColors(containerColor = RoyalBlue),
+                    shape = RoundedCornerShape(14.dp),
+                ) {
+                    Text("تَدَرَّبْ عَلَى الْكَلِمَاتِ الَّتِي فَاتَتْكَ")
                 }
             }
         }
