@@ -31,6 +31,7 @@ class ReadingProgressRepository(
     private val badgeDao = database.badgeDao()
     private val balloonSessionDao = database.balloonSessionDao()
     private val customStoryDao = database.customStoryDao()
+    private val wordPracticeDao = database.wordPracticeDao()
 
     val allStudents: Flow<List<StudentProfileEntity>> = studentDao.observeAllStudents()
 
@@ -319,6 +320,25 @@ class ReadingProgressRepository(
         }
     }
 
+    fun observeWordPracticeItems(studentId: Long): Flow<List<WordPracticeEntity>> =
+        wordPracticeDao.observeForStudent(studentId)
+
+    suspend fun recordWordTrainingAttempt(
+        studentId: Long,
+        normalizedWord: String,
+        wasCorrect: Boolean,
+    ): WordPracticeEntity? = database.withTransaction {
+        val item = wordPracticeDao.find(studentId, normalizedWord) ?: return@withTransaction null
+        val nextStreak = if (wasCorrect) item.consecutiveCorrect + 1 else 0
+        val updated = item.copy(
+            consecutiveCorrect = nextStreak,
+            mastered = item.mastered || nextStreak >= 3,
+            lastPracticedAt = System.currentTimeMillis(),
+        )
+        wordPracticeDao.update(updated)
+        updated
+    }
+
     fun observeBalloonSessions(studentId: Long): Flow<List<BalloonSessionEntity>> =
         balloonSessionDao.observeBalloonSessions(studentId)
 
@@ -344,6 +364,33 @@ class ReadingProgressRepository(
                     sessionDateIso = dateIso,
                 ),
             )
+
+            // Every missed balloon becomes a persistent, student-specific practice priority.
+            summary.missedWords.distinct().forEach { rawWord ->
+                val normalized = ArabicTextAnalyzer.normalizeWord(rawWord)
+                if (normalized.isNotBlank()) {
+                    val existing = wordPracticeDao.find(studentId, normalized)
+                    if (existing == null) {
+                        wordPracticeDao.insert(
+                            WordPracticeEntity(
+                                studentId = studentId,
+                                normalizedWord = normalized,
+                                vocalizedWord = rawWord,
+                            ),
+                        )
+                    } else {
+                        wordPracticeDao.update(
+                            existing.copy(
+                                vocalizedWord = rawWord,
+                                missCount = existing.missCount + 1,
+                                consecutiveCorrect = 0,
+                                mastered = false,
+                                lastMissedAt = System.currentTimeMillis(),
+                            ),
+                        )
+                    }
+                }
+            }
 
             studentDao.updateStudent(
                 student.copy(
