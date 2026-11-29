@@ -599,7 +599,7 @@ private fun NumberedWordChip(
             Text(
                 text = token.rawWord,
                 fontFamily = AmiriFontFamily,
-                fontSize = (fontSizeSp + 2).sp,
+                fontSize = fontSizeSp.sp,
                 fontWeight = FontWeight.Bold,
                 lineHeight = (fontSizeSp + 12).sp,
                 color = textColor,
