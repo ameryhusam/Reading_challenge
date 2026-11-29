@@ -122,8 +122,8 @@ class ReadingProgressRepository(
         require(duplicate == null || duplicate.id == existingId) { "This word already exists." }
         val now = System.currentTimeMillis()
         if (existingId == null) return balloonWordDao.insert(BalloonWordEntity(vocalizedWord = clean, normalizedWord = normalized, category = category, difficulty = difficulty, enabled = enabled, createdAt = now, updatedAt = now))
-        val existing = balloonWordDao.findByNormalized(normalized) ?: throw IllegalArgumentException("Word to update was not found.")
-        require(existing.id == existingId) { "Word identity changed; refresh and try again." }
+        val existing = balloonWordDao.getById(existingId)
+            ?: throw IllegalArgumentException("Word to update was not found.")
         balloonWordDao.update(existing.copy(vocalizedWord = clean, category = category, difficulty = difficulty, enabled = enabled, updatedAt = now))
         existingId
     }
