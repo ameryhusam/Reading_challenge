@@ -97,6 +97,7 @@ fun ReadingChallengeScreen(
     onToggleRecordingPlayback: () -> Unit,
     onNextStory: () -> Unit,
     onBack: () -> Unit,
+    onOpenWordTraining: () -> Unit,
 ) {
     BackHandler(onBack = onBack)
 
@@ -482,6 +483,7 @@ fun ReadingChallengeScreen(
                         onSelectAuditCategory = onSelectAuditCategory,
                         onSaveAuditedResult = onSaveAuditedResult,
                         onSpeakWrongWord = onSpeakWord,
+                        onOpenWordTraining = onOpenWordTraining,
                     )
                 }
             }
