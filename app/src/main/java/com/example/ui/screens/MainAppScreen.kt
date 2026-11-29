@@ -473,6 +473,7 @@ fun MainAppScreen(
                                     competitionViewModel.loadStory(nextId, compState.selectedDuration.seconds)
                                 },
                                 onBack = { navController.popBackStack() },
+                                onOpenWordTraining = { navController.navigate(ROUTE_WORD_TRAINING) },
                             )
                         }
                     }
