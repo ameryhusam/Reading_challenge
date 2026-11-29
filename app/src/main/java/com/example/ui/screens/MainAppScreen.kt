@@ -501,6 +501,7 @@ fun MainAppScreen(
                 val currentId = activeStudentId
                 if (requiresInitialStudentName && currentId != null) {
                     appViewModel.updateStudentProfile(currentId, name, avatar, age)
+                    showProfileDialog = false
                 } else {
                     appViewModel.createStudent(name, avatar, age)
                 }
