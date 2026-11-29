@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.domain.model.ErrorCategory
+import com.example.domain.arabic.ArabicTextAnalyzer
 import com.example.domain.model.ReadingAssessmentResult
 import com.example.ui.theme.AmberContainer
 import com.example.ui.theme.BrightBlue
@@ -72,6 +73,7 @@ fun AssessmentReportSection(
     modifier: Modifier = Modifier,
 ) {
     val wrongEvaluations = result.wordEvaluations.filter { !it.isCorrect }
+    val minorTashkeelEvaluations = result.wordEvaluations.filter { it.isMinorError }
 
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -266,11 +268,11 @@ fun AssessmentReportSection(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Text(
-                    text = "تَدْقِيقُ الْحَرَكَاتِ (الْخَطَأُ فِي حَرَكَةٍ وَاحِدَةٍ = كَلِمَةٌ خَاطِئَةٌ)",
+                    text = "مُرَاجَعَةُ التَّشْكِيلِ (مُلَاحَظَةٌ بَسِيطَةٌ لَا تَعْنِي خَطَأً فِي حُرُوفِ الْكَلِمَةِ)",
                     style = MaterialTheme.typography.titleMedium,
                 )
                 Text(
-                    text = "اضْغَطْ عَلَى أَيِّ كَلِمَةٍ فِي النَّصِّ أَعْلَاهُ لِتَعْلِيمِهَا خَطَأً إِذَا أَخْطَأَ الطَّالِبُ فِي شَدَّةٍ أَوْ تَنْوِينٍ أَوْ حَرَكَةٍ، ثُمَّ احْفَظِ التَّعْدِيلَ:",
+                    text = "اضْغَطْ عَلَى الْكَلِمَةِ الَّتِي قُرِئَتْ بِحُرُوفِهَا صَحِيحَةً مَعَ وُجُودِ خَلَلٍ فِي الْحَرَكَاتِ أَوِ الشَّدَّةِ أَوِ التَّنْوِينِ، وَسَتُسَجَّلُ كَمُلَاحَظَةٍ بَسِيطَةٍ لَا كَخَطَأٍ فِي قِرَاءَةِ الْكَلِمَةِ:",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -337,14 +339,14 @@ fun AssessmentReportSection(
                     style = MaterialTheme.typography.titleLarge,
                 )
 
-                if (wrongEvaluations.isEmpty()) {
+                if (wrongEvaluations.isEmpty() && minorTashkeelEvaluations.isEmpty()) {
                     Surface(
                         shape = RoundedCornerShape(14.dp),
                         color = MintLight,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Text(
-                            text = "لَا تُوجَدُ أَيُّ أَخْطَاءٍ! قَرَأْتَ جَمِيعَ الْكَلِمَاتِ وَالْحَرَكَاتِ بِإِتْقَانٍ كَامِلٍ 🏆",
+                            text = "لَمْ تُرْصَدْ أَخْطَاءٌ فِي حُرُوفِ الْكَلِمَاتِ فِي هَذِهِ الْمُحَاوَلَةِ 🏆",
                             style = MaterialTheme.typography.titleMedium,
                             color = OnMintContainer,
                             modifier = Modifier.padding(14.dp),
@@ -359,19 +361,55 @@ fun AssessmentReportSection(
                         result.errorCountsByCategory.forEach { (cat, count) ->
                             Surface(
                                 shape = RoundedCornerShape(10.dp),
-                                color = SoftRedBg,
-                                border = BorderStroke(1.dp, CoralRed.copy(alpha = 0.4f)),
+                                color = if (cat in setOf(ErrorCategory.HARAKAT, ErrorCategory.SHADDAH, ErrorCategory.TANWEEN, ErrorCategory.MINOR_TASHKEEL)) AmberContainer else SoftRedBg,
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (cat in setOf(ErrorCategory.HARAKAT, ErrorCategory.SHADDAH, ErrorCategory.TANWEEN, ErrorCategory.MINOR_TASHKEEL)) WarmAmber.copy(alpha = 0.55f) else CoralRed.copy(alpha = 0.4f),
+                                ),
                             ) {
                                 Text(
                                     text = "${cat.labelAr}: $count",
                                     style = MaterialTheme.typography.labelMedium,
-                                    color = OnRedContainer,
+                                    color = if (cat in setOf(ErrorCategory.HARAKAT, ErrorCategory.SHADDAH, ErrorCategory.TANWEEN, ErrorCategory.MINOR_TASHKEEL)) OnAmberContainer else OnRedContainer,
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                                 )
                             }
                         }
                     }
 
+                    if (minorTashkeelEvaluations.isNotEmpty()) {
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = AmberContainer,
+                            border = BorderStroke(1.dp, WarmAmber.copy(alpha = 0.55f)),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Text(
+                                    text = "مُلَاحَظَاتُ التَّشْكِيلِ الْبَسِيطَةُ: ${minorTashkeelEvaluations.size}",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = OnAmberContainer,
+                                )
+                                Text(
+                                    text = "قُرِئَتِ الْكَلِمَاتُ بِحُرُوفِهَا الصَّحِيحَةِ، وَتَبْقَى مُرَاجَعَةُ الْحَرَكَاتِ أَوِ الشَّدَّةِ أَوِ التَّنْوِينِ. لَا تُحْسَبُ هَذِهِ الْمُلَاحَظَاتُ كَأَخْطَاءٍ فِي قِرَاءَةِ الْكَلِمَةِ.",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = OnAmberContainer,
+                                )
+                                minorTashkeelEvaluations.take(8).forEach { eval ->
+                                    Text(
+                                        text = "${eval.token.index1Based}. ${eval.token.rawWord} — ${eval.errorCategory?.labelAr.orEmpty()}",
+                                        style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold),
+                                        color = OnAmberContainer,
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    if (wrongEvaluations.isNotEmpty()) {
                     // Wrong words practice buttons
                     Text(
                         text = "كَلِمَاتٌ تَحْتَاجُ تَرْكِيزًا وَتَدْرِيبًا (اضْغَطْ لِسَمَاعِ النُّطْقِ الصَّحِيحِ):",
@@ -433,6 +471,14 @@ fun AssessmentReportSection(
                             }
                         }
                     }
+                    }
+                }
+                if (!ArabicTextAnalyzer.containsAnyDiacritics(result.spokenTranscript)) {
+                    Text(
+                        text = "تنبيه دقة التقييم: التعرف الصوتي الآلي لا ينقل الحركات القصيرة غالباً؛ لذلك يقيس هذا التقرير صحة حروف الكلمة وترتيبها، ولا يجزم بصحة كل حركة إلا عند المراجعة اليدوية أو توفر نص منطوق مشكول.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
         }

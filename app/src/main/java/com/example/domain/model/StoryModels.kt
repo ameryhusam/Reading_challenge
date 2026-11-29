@@ -2,7 +2,7 @@ package com.example.domain.model
 
 enum class StoryDifficulty(val labelAr: String, val levelNumber: Int) {
     BEGINNER("المُسْتَوَى ١: مُبْتَدِئ", 1),
-    INTERMEDIATE("المُسْتَوَى ٢: مُتَوَسِّط (٦٠+ كَلِمَة)", 2),
+    INTERMEDIATE("المُسْتَوَى ٢: مُتَوَسِّط", 2),
     ADVANCED("المُسْتَوَى ٣: مُتَقَدِّم", 3),
 }
 

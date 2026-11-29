@@ -22,6 +22,7 @@ import com.example.domain.model.ErrorCategory
 import com.example.domain.model.ReadingAssessmentResult
 import com.example.domain.model.Story
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -87,23 +88,30 @@ class CompetitionViewModel(application: Application) : AndroidViewModel(applicat
     val uiState: StateFlow<CompetitionUiState> = _uiState.asStateFlow()
 
     private var timerJob: Job? = null
+    private var liveColoringJob: Job? = null
     private var currentRecordingPath: String? = null
     private var currentSavedSessionId: Long? = null
 
     init {
         speechHelper.onTranscriptUpdated = { full, interim ->
             _uiState.update { state ->
-                val combined = listOf(full, interim).filter { it.isNotBlank() }.joinToString(" ")
-                val liveColors = if (state.isReadingActive && state.liveColoringEnabled) {
-                    ArabicTextAnalyzer.computeLiveWordStates(state.story, combined)
-                } else {
-                    state.liveWordColors
+                state.copy(liveTranscript = full, interimTranscript = interim)
+            }
+            liveColoringJob?.cancel()
+            val snapshot = _uiState.value
+            if (snapshot.isReadingActive && snapshot.liveColoringEnabled) {
+                liveColoringJob = viewModelScope.launch(Dispatchers.Default) {
+                    delay(100L)
+                    val colors = ArabicTextAnalyzer.computeLiveWordStates(snapshot.story, "$full $interim".trim())
+                    _uiState.update { current ->
+                        if (
+                            current.isReadingActive &&
+                            current.liveColoringEnabled &&
+                            current.liveTranscript == full &&
+                            current.interimTranscript == interim
+                        ) current.copy(liveWordColors = colors) else current
+                    }
                 }
-                state.copy(
-                    liveTranscript = full,
-                    interimTranscript = interim,
-                    liveWordColors = liveColors,
-                )
             }
         }
         speechHelper.onErrorStatus = { msg ->
@@ -114,26 +122,40 @@ class CompetitionViewModel(application: Application) : AndroidViewModel(applicat
     fun loadStory(storyId: Int, defaultDurationSeconds: Int? = null) {
         stopActiveSessionWithoutEvaluation()
         currentSavedSessionId = null
-        val story = StoryLibraryRepository.getById(storyId) ?: defaultStory
-        val suggestedDuration = when (defaultDurationSeconds) {
-            60 -> CompetitionDuration.ONE_MINUTE
-            120 -> CompetitionDuration.TWO_MINUTES
-            180 -> CompetitionDuration.THREE_MINUTES
-            0 -> CompetitionDuration.FREE_PRACTICE
-            else -> if (story.wordCount >= 70) CompetitionDuration.TWO_MINUTES else CompetitionDuration.ONE_MINUTE
-        }
-        _uiState.value = CompetitionUiState(
-            story = story,
-            selectedDuration = suggestedDuration,
-            remainingSeconds = suggestedDuration.seconds,
-            engineMode = if (speechHelper.isAvailable()) {
+        viewModelScope.launch {
+            val story = repository.getStoryById(storyId) ?: defaultStory
+            val savedDuration = defaultDurationSeconds
+                ?: repository.defaultDurationSeconds.firstOrNull()
+                ?: 60
+            val suggestedDuration = when (savedDuration) {
+                60 -> CompetitionDuration.ONE_MINUTE
+                120 -> CompetitionDuration.TWO_MINUTES
+                180 -> CompetitionDuration.THREE_MINUTES
+                0 -> CompetitionDuration.FREE_PRACTICE
+                else -> if (story.wordCount >= 70) CompetitionDuration.TWO_MINUTES else CompetitionDuration.ONE_MINUTE
+            }
+            val savedEngineMode = repository.engineMode.firstOrNull()
+                ?.let { runCatching { ListeningEngineMode.valueOf(it) }.getOrNull() }
+                ?: ListeningEngineMode.AUTO_SPEECH
+            val resolvedEngineMode = if (savedEngineMode == ListeningEngineMode.AUTO_SPEECH && speechHelper.isAvailable()) {
                 ListeningEngineMode.AUTO_SPEECH
             } else {
                 ListeningEngineMode.AUDIO_RECORD_ONLY
-            },
-            isOnDeviceSpeechSupported = speechHelper.isOnDeviceSupported(),
-            isOnline = checkNetworkOnline(getApplication()),
-        )
+            }
+            if (resolvedEngineMode != savedEngineMode) {
+                repository.setEngineMode(resolvedEngineMode.name)
+            }
+            _uiState.value = CompetitionUiState(
+                story = story,
+                selectedDuration = suggestedDuration,
+                remainingSeconds = suggestedDuration.seconds,
+                engineMode = resolvedEngineMode,
+                preferOfflineSpeech = repository.preferOfflineSpeech.firstOrNull() ?: true,
+                liveColoringEnabled = repository.liveColoringEnabled.firstOrNull() ?: true,
+                isOnDeviceSpeechSupported = speechHelper.isOnDeviceSupported(),
+                isOnline = checkNetworkOnline(getApplication()),
+            )
+        }
     }
 
     fun selectDuration(duration: CompetitionDuration) {
@@ -159,26 +181,31 @@ class CompetitionViewModel(application: Application) : AndroidViewModel(applicat
                     speechStatusMessage = "خدمة التعرف التلقائي غير مثبتة على الجهاز؛ سيتم استخدام التسجيل الصوتي المحلي.",
                 )
             }
+            viewModelScope.launch { repository.setEngineMode(ListeningEngineMode.AUDIO_RECORD_ONLY.name) }
             return
         }
         _uiState.update { it.copy(engineMode = mode, speechStatusMessage = null) }
+        viewModelScope.launch { repository.setEngineMode(mode.name) }
     }
 
     fun setPreferOfflineSpeech(preferOffline: Boolean) {
         _uiState.update { it.copy(preferOfflineSpeech = preferOffline) }
+        viewModelScope.launch { repository.setPreferOfflineSpeech(preferOffline) }
     }
 
     fun setLiveColoringEnabled(enabled: Boolean) {
-        _uiState.update { state ->
-            val updatedColors = if (enabled && state.isReadingActive) {
-                val combined = listOf(state.liveTranscript, state.interimTranscript)
-                    .filter { it.isNotBlank() }
-                    .joinToString(" ")
-                ArabicTextAnalyzer.computeLiveWordStates(state.story, combined)
-            } else {
-                emptyMap()
+        liveColoringJob?.cancel()
+        val snapshot = _uiState.value
+        _uiState.update { it.copy(liveColoringEnabled = enabled, liveWordColors = if (enabled) it.liveWordColors else emptyMap()) }
+        viewModelScope.launch { repository.setLiveColoringEnabled(enabled) }
+        if (enabled && snapshot.isReadingActive) {
+            val transcript = listOf(snapshot.liveTranscript, snapshot.interimTranscript).filter { it.isNotBlank() }.joinToString(" ")
+            liveColoringJob = viewModelScope.launch(Dispatchers.Default) {
+                val colors = ArabicTextAnalyzer.computeLiveWordStates(snapshot.story, transcript)
+                _uiState.update { current ->
+                    if (current.isReadingActive && current.liveColoringEnabled) current.copy(liveWordColors = colors) else current
+                }
             }
-            state.copy(liveColoringEnabled = enabled, liveWordColors = updatedColors)
         }
     }
 
@@ -312,17 +339,11 @@ class CompetitionViewModel(application: Application) : AndroidViewModel(applicat
         val currentEval = result.wordEvaluations.firstOrNull { it.token.index1Based == wordIndex1Based } ?: return
 
         val updatedOverrides = state.manualErrorOverrides.toMutableMap()
-        if (currentEval.isCorrect) {
-            // Mark word wrong under chosen single-harakah/shaddah/tanween/dual category
-            val smartCategory = when {
-                currentEval.token.isDualForm -> ErrorCategory.DUAL_FORM
-                currentEval.token.hasShaddah && state.selectedAuditCategory == ErrorCategory.HARAKAT -> ErrorCategory.SHADDAH
-                currentEval.token.hasTanween && state.selectedAuditCategory == ErrorCategory.HARAKAT -> ErrorCategory.TANWEEN
-                else -> state.selectedAuditCategory
-            }
-            updatedOverrides[wordIndex1Based] = smartCategory
+        if (currentEval.errorCategory == null) {
+            // The reviewer explicitly selects the kind of issue; do not infer it from the token.
+            updatedOverrides[wordIndex1Based] = state.selectedAuditCategory
         } else {
-            // Clear error and mark correct
+            // Tapping a flagged word again clears either a lexical error or a minor tashkeel note.
             updatedOverrides[wordIndex1Based] = null
         }
 
@@ -348,7 +369,7 @@ class CompetitionViewModel(application: Application) : AndroidViewModel(applicat
             currentSavedSessionId = if (existingSessionId != null) {
                 repository.updateAuditedAssessmentResult(existingSessionId, studentId, result)
             } else {
-                repository.saveAssessmentResult(studentId, result)
+                repository.saveAssessmentResult(studentId, result, _uiState.value.story.difficulty.levelNumber)
             }
             _uiState.update {
                 it.copy(
@@ -388,7 +409,7 @@ class CompetitionViewModel(application: Application) : AndroidViewModel(applicat
 
             var saved = state.isResultSaved
             if (autoSave) {
-                currentSavedSessionId = repository.saveAssessmentResult(studentId, result)
+                currentSavedSessionId = repository.saveAssessmentResult(studentId, result, state.story.difficulty.levelNumber)
                 saved = true
             }
 
@@ -471,6 +492,7 @@ class CompetitionViewModel(application: Application) : AndroidViewModel(applicat
 
     private fun stopActiveSessionWithoutEvaluation() {
         timerJob?.cancel()
+        liveColoringJob?.cancel()
         speechHelper.stopListening()
         audioRecorder.releaseAll()
         ttsHelper.stop()

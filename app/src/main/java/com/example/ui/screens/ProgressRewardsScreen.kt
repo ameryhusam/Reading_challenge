@@ -175,6 +175,17 @@ fun ProgressRewardsScreen(
                     } else {
                         ErrorCategory.entries.forEach { cat ->
                             val count = errorBreakdown[cat] ?: 0
+                            val isMinorCategory = cat in setOf(
+                                ErrorCategory.HARAKAT,
+                                ErrorCategory.SHADDAH,
+                                ErrorCategory.TANWEEN,
+                                ErrorCategory.MINOR_TASHKEEL,
+                            )
+                            val indicatorColor = when {
+                                count == 0 -> EmeraldGreen
+                                isMinorCategory -> WarmAmber
+                                else -> CoralRed
+                            }
                             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
@@ -182,14 +193,14 @@ fun ProgressRewardsScreen(
                                 ) {
                                     Text(cat.labelAr, style = MaterialTheme.typography.labelLarge)
                                     Text(
-                                        text = "$count خَطَأ",
+                                        text = if (isMinorCategory) "$count مُلَاحَظَة" else "$count خَطَأ",
                                         style = MaterialTheme.typography.labelMedium,
-                                        color = if (count > 0) CoralRed else EmeraldGreen,
+                                        color = indicatorColor,
                                     )
                                 }
                                 LinearProgressIndicator(
                                     progress = { count.toFloat() / maxErrorCount.toFloat() },
-                                    color = if (count > 0) CoralRed else EmeraldGreen,
+                                    color = indicatorColor,
                                     trackColor = MaterialTheme.colorScheme.surfaceVariant,
                                     modifier = Modifier
                                         .fillMaxWidth()

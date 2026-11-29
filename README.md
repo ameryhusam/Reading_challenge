@@ -20,3 +20,18 @@ View your app in AI Studio: https://ai.studio/apps/27a725a8-22b1-4046-8d0b-16ec8
 5. Remove this line from the app's `build.gradle.kts` file: `signingConfig = signingConfigs.getByName("debugConfig")`
 6. Run the app on an emulator or physical device
 7. If you have already published your app in AI Studio, please [request upload key reset](https://support.google.com/googleplay/android-developer/answer/9842756#zippy=%2Crequest-an-upload-key-reset) in Google Play Console.
+
+
+## Automated Debug Build
+
+GitHub Actions builds the debug APK on pushes, pull requests, and manual runs. The workflow installs JDK 21 and Gradle 9.3.1, installs the Android 16 QPR2 SDK required by this project, creates a temporary debug keystore for the existing debugConfig signing setup, runs unit tests, and uploads the APK as a workflow artifact.
+
+The story library supports locally saved custom stories. Add a title and vocalized Arabic text, select a reading difficulty and learning focus, and the story remains available offline. Custom stories are stored in Room; the database migration preserves existing student profiles and reading history.
+
+## Reader settings and assessment
+
+Reading preferences are centralized in the **Settings** tab rather than repeated on each story or inside the reading screen. The tab controls the default reading duration, word numbering, reading text size, speech-recognition mode, offline preference, and live word coloring. Preferences are stored locally and applied to subsequent reading sessions.
+
+The reading report separates **word-reading errors** (different or skipped base letters/words) from **minor tashkeel notes** (the base word was read correctly, but supplied vocalization differs). Minor tashkeel notes do not reduce lexical reading accuracy or correct-word WPM, but remain visible in the report and are persisted for progress review.
+
+Android speech recognition commonly returns Arabic text without short-vowel marks. In that case the app does not claim to have verified fatHa, damma, kasra, shadda, or tanween from audio alone; tashkeel notes require a vocalized transcript or a manual review. Live word matching is debounced and computed off the UI thread, and the speech recognizer is reused between result chunks to reduce interruptions.

@@ -90,6 +90,33 @@ class ReadingDatabaseAndUiTest {
         )
     }
 
+
+    @Test
+    fun `custom stories are stored and can be loaded by their stable negative story id`() = runTest {
+        val studentId = repository.createAndSelectStudent("مَرْيَمُ", "🦋", 9)
+        repository.setStudentReadingLevel(studentId, com.example.domain.model.StoryDifficulty.INTERMEDIATE)
+
+        val storyId = repository.addCustomStory(
+            title = "رِحْلَةُ الْفَرَاشَةِ",
+            emoji = "🦋",
+            vocalizedText = "طَارَتْ فَرَاشَةٌ جَمِيلَةٌ فَوْقَ زَهْرَةٍ مُلَوَّنَةٍ.",
+            difficulty = com.example.domain.model.StoryDifficulty.INTERMEDIATE,
+            focus = com.example.domain.model.StoryFocus.SHADDAH_TANWEEN,
+            moral = "الْعَمَلُ بِصَبْرٍ يُؤْتِي ثِمَارَهُ.",
+        )
+
+        assertTrue(storyId < 0)
+        val savedStory = repository.getStoryById(storyId) ?: error("Saved custom story could not be loaded")
+        assertEquals("رِحْلَةُ الْفَرَاشَةِ", savedStory?.title)
+        assertEquals(com.example.domain.model.StoryDifficulty.INTERMEDIATE, savedStory?.difficulty)
+        assertTrue(savedStory.shaddahWordsCount > 0)
+        assertTrue(savedStory.tanweenWordsCount > 0)
+
+        val student = repository.observeStudent(studentId).first()
+        assertEquals("INTERMEDIATE", student?.readingLevel)
+        assertTrue(repository.observeAllStories().first().any { it.id == storyId })
+    }
+
     @Test
     fun `updating audited assessment updates existing session without duplicating points`() = runTest {
         val studentId = repository.createAndSelectStudent("زِيَادٌ", "🦁", 8)
@@ -131,12 +158,12 @@ class ReadingDatabaseAndUiTest {
 
         assertEquals(1, sessions.size)
         assertEquals(audited.pointsEarned, student?.totalPoints)
-        assertEquals(1, sessions.first().wrongWords)
+        assertEquals(0, sessions.first().wrongWords)
         assertEquals(1, errors.size)
     }
 
     @Test
-    fun `room migrations 1 to 2 to 3 upgrade schema cleanly`() {
+    fun `room migrations 1 to 2 to 4 upgrade schema cleanly`() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val dbName = "migration_test_${System.currentTimeMillis()}.db"
         val factory = androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory()
@@ -146,6 +173,20 @@ class ReadingDatabaseAndUiTest {
                 .callback(
                     object : androidx.sqlite.db.SupportSQLiteOpenHelper.Callback(1) {
                         override fun onCreate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                            db.execSQL(
+                                """
+                                CREATE TABLE student_profiles (
+                                    id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                                    name TEXT NOT NULL,
+                                    avatarEmoji TEXT NOT NULL,
+                                    age INTEGER NOT NULL,
+                                    totalPoints INTEGER NOT NULL,
+                                    totalStars INTEGER NOT NULL,
+                                    bestWpm INTEGER NOT NULL,
+                                    createdAt INTEGER NOT NULL
+                                )
+                                """.trimIndent(),
+                            )
                             db.execSQL(
                                 """
                                 CREATE TABLE reading_sessions (
@@ -182,12 +223,19 @@ class ReadingDatabaseAndUiTest {
         val db = helper.writableDatabase
         AppDatabase.MIGRATION_1_2.migrate(db)
         AppDatabase.MIGRATION_2_3.migrate(db)
+        AppDatabase.MIGRATION_3_4.migrate(db)
 
         db.query("SELECT storyLevel, readingDateIso FROM reading_sessions").use { cursor ->
             assertEquals(2, cursor.columnCount)
         }
         db.query("SELECT name FROM sqlite_master WHERE type='table' AND name='balloon_sessions'").use { cursor ->
             assertTrue(cursor.moveToFirst())
+        }
+        db.query("SELECT name FROM sqlite_master WHERE type='table' AND name='custom_stories'").use { cursor ->
+            assertTrue(cursor.moveToFirst())
+        }
+        db.query("SELECT readingLevel FROM student_profiles").use { cursor ->
+            assertEquals(1, cursor.columnCount)
         }
         helper.close()
         context.deleteDatabase(dbName)

@@ -63,11 +63,26 @@ class SpeechRecognitionHelper(private val context: Context) {
     ) {
         if (!shouldContinue) return
         try {
-            speechRecognizer?.destroy()
             val canUseOnDevice = preferOffline &&
                 Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
                 SpeechRecognizer.isOnDeviceRecognitionAvailable(context)
+            val intent = buildRecognitionIntent(preferOffline)
+            val existingRecognizer = speechRecognizer
+            if (existingRecognizer != null && usingOnDeviceEngine == canUseOnDevice) {
+                // Reuse the recognizer between result chunks instead of destroying and
+                // recreating the Android speech service after every short pause.
+                mainHandler.postDelayed({
+                    if (shouldContinue && speechRecognizer === existingRecognizer) {
+                        runCatching { existingRecognizer.startListening(intent) }
+                            .onFailure { error ->
+                                Log.w("SpeechRecHelper", "Could not resume recognition", error)
+                            }
+                    }
+                }, 120L)
+                return
+            }
 
+            speechRecognizer?.destroy()
             val recognizer = if (canUseOnDevice) {
                 usingOnDeviceEngine = true
                 SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
@@ -158,16 +173,6 @@ class SpeechRecognitionHelper(private val context: Context) {
                 override fun onEvent(eventType: Int, params: Bundle?) {}
             })
 
-            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ar-SA")
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "ar-SA")
-                putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-                putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
-                if (preferOffline) {
-                    putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
-                }
-            }
             recognizer.startListening(intent)
         } catch (e: Exception) {
             Log.e("SpeechRecHelper", "Failed to start recognizer", e)
@@ -175,6 +180,16 @@ class SpeechRecognitionHelper(private val context: Context) {
             onErrorStatus?.invoke("تعذر تشغيل التعرف التلقائي على الصوت.")
         }
     }
+
+    private fun buildRecognitionIntent(preferOffline: Boolean): Intent =
+        Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ar-SA")
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "ar-SA")
+            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+            if (preferOffline) putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+        }
 
     fun stopListening(): String {
         shouldContinue = false

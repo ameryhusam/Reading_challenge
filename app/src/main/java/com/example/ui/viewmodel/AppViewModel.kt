@@ -22,8 +22,11 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -90,10 +93,26 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), true)
 
     val fontSizeSp: StateFlow<Int> = repository.fontSizeSp
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 24)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 26)
 
-    val filteredStories: StateFlow<List<Story>> = combine(_filterState) { (filter) ->
-        StoryLibraryRepository.allStories.filter { story ->
+    val defaultDurationSeconds: StateFlow<Int> = repository.defaultDurationSeconds
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 60)
+
+    val engineMode: StateFlow<ListeningEngineMode> = repository.engineMode
+        .map { raw -> runCatching { ListeningEngineMode.valueOf(raw) }.getOrDefault(ListeningEngineMode.AUTO_SPEECH) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), ListeningEngineMode.AUTO_SPEECH)
+
+    val preferOfflineSpeech: StateFlow<Boolean> = repository.preferOfflineSpeech
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), true)
+
+    val liveColoringEnabled: StateFlow<Boolean> = repository.liveColoringEnabled
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), true)
+
+    val allStories: StateFlow<List<Story>> = repository.observeAllStories()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), StoryLibraryRepository.allStories)
+
+    val filteredStories: StateFlow<List<Story>> = combine(_filterState, allStories) { filter, stories ->
+        stories.filter { story ->
             val matchFocus = filter.selectedFocus == null || story.focus == filter.selectedFocus
             val matchDiff = filter.selectedDifficulty == null || story.difficulty == filter.selectedDifficulty
             val matchLen = filter.selectedLength == null || story.length == filter.selectedLength
@@ -105,6 +124,13 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             repository.ensureDefaultStudent()
         }
+        viewModelScope.launch {
+            activeStudent.filterNotNull().collect { student ->
+                val level = runCatching { StoryDifficulty.valueOf(student.readingLevel) }
+                    .getOrDefault(StoryDifficulty.BEGINNER)
+                _filterState.value = _filterState.value.copy(selectedDifficulty = level)
+            }
+        }
     }
 
     fun setFocusFilter(focus: StoryFocus?) {
@@ -113,6 +139,41 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setDifficultyFilter(difficulty: StoryDifficulty?) {
         _filterState.value = _filterState.value.copy(selectedDifficulty = difficulty)
+        if (difficulty != null) {
+            viewModelScope.launch {
+                val studentId = repository.activeStudentId.firstOrNull() ?: repository.ensureDefaultStudent()
+                repository.setStudentReadingLevel(studentId, difficulty)
+            }
+        }
+    }
+
+    fun selectReadingLevel(difficulty: StoryDifficulty) {
+        setDifficultyFilter(difficulty)
+    }
+
+    fun addCustomStory(
+        title: String,
+        emoji: String,
+        vocalizedText: String,
+        difficulty: StoryDifficulty,
+        focus: StoryFocus,
+        moral: String,
+        onSaved: (Int) -> Unit,
+    ) {
+        viewModelScope.launch {
+            val id = repository.addCustomStory(title, emoji, vocalizedText, difficulty, focus, moral)
+            _filterState.value = LibraryFilterState(selectedDifficulty = difficulty)
+            val studentId = repository.activeStudentId.firstOrNull() ?: repository.ensureDefaultStudent()
+            repository.setStudentReadingLevel(studentId, difficulty)
+            onSaved(id)
+        }
+    }
+
+    fun nextStoryId(currentStoryId: Int): Int {
+        val stories = allStories.value
+        if (stories.isEmpty()) return StoryLibraryRepository.allStories.first().id
+        val currentIndex = stories.indexOfFirst { it.id == currentStoryId }
+        return stories[if (currentIndex < 0) 0 else (currentIndex + 1) % stories.size].id
     }
 
     fun setLengthFilter(length: StoryLength?) {
@@ -145,5 +206,21 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             repository.setFontSizeSp(fontSizeSp.value + delta)
         }
+    }
+
+    fun setDefaultDurationSeconds(seconds: Int) {
+        viewModelScope.launch { repository.setDefaultDurationSeconds(seconds) }
+    }
+
+    fun setEngineMode(mode: ListeningEngineMode) {
+        viewModelScope.launch { repository.setEngineMode(mode.name) }
+    }
+
+    fun setPreferOfflineSpeech(enabled: Boolean) {
+        viewModelScope.launch { repository.setPreferOfflineSpeech(enabled) }
+    }
+
+    fun setLiveColoringEnabled(enabled: Boolean) {
+        viewModelScope.launch { repository.setLiveColoringEnabled(enabled) }
     }
 }

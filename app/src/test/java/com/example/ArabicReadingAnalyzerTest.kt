@@ -35,7 +35,7 @@ class ArabicReadingAnalyzerTest {
     }
 
     @Test
-    fun `single wrong harakah marks entire vocalized word as error`() = runTest {
+    fun `diacritic-only difference is recorded as a minor tashkeel note`() = runTest {
         val story = Story(
             id = 99,
             title = "اختبار",
@@ -62,9 +62,11 @@ class ArabicReadingAnalyzerTest {
             ),
         )
 
-        assertEquals(2, result.correctWordsCount)
-        assertEquals(1, result.wrongWordsCount)
-        assertFalse(result.wordEvaluations[0].isCorrect)
+        assertEquals(3, result.correctWordsCount)
+        assertEquals(0, result.wrongWordsCount)
+        assertTrue(result.wordEvaluations[0].isCorrect)
+        assertTrue(result.wordEvaluations[0].isMinorError)
+        assertEquals(ErrorCategory.MINOR_TASHKEEL, result.wordEvaluations[0].errorCategory)
         assertTrue(result.wordEvaluations[1].isCorrect)
     }
 
@@ -91,6 +93,65 @@ class ArabicReadingAnalyzerTest {
 
         val dualErrors = result.wordEvaluations.filter { !it.isCorrect && it.errorCategory == ErrorCategory.DUAL_FORM }
         assertTrue("Expected dual errors to be flagged", dualErrors.isNotEmpty())
+    }
+
+    @Test
+    fun `unvocalized speech recognition transcript does not claim a tashkeel error`() = runTest {
+        val story = Story(
+            id = 101,
+            title = "اختبار الحركات",
+            emoji = "📖",
+            difficulty = StoryDifficulty.BEGINNER,
+            length = StoryLength.SHORT,
+            focus = StoryFocus.GENERAL_FLUENCY,
+            moral = "",
+            vocalizedText = "كَتَبَ الْوَلَدُ",
+            tokens = ArabicTextAnalyzer.tokenizeVocalizedStory("كَتَبَ الْوَلَدُ"),
+        )
+        val result = analyzer.evaluate(
+            ReadingEvaluationInput(
+                story = story,
+                spokenTranscript = "كتب الولد",
+                elapsedSeconds = 10,
+                durationModeSeconds = 0,
+                previousBestWpm = 0,
+                previousBestAccuracy = 0,
+                completedSessionsCount = 0,
+                alreadyUnlockedBadgeIds = emptySet(),
+            ),
+        )
+        assertEquals(2, result.correctWordsCount)
+        assertEquals(0, result.wrongWordsCount)
+        assertTrue(result.wordEvaluations.none { it.isMinorError })
+    }
+
+    @Test
+    fun `different base letters are reported as word reading errors`() = runTest {
+        val story = Story(
+            id = 102,
+            title = "اختبار قراءة الكلمة",
+            emoji = "📖",
+            difficulty = StoryDifficulty.BEGINNER,
+            length = StoryLength.SHORT,
+            focus = StoryFocus.GENERAL_FLUENCY,
+            moral = "",
+            vocalizedText = "كَتَبَ الْوَلَدُ",
+            tokens = ArabicTextAnalyzer.tokenizeVocalizedStory("كَتَبَ الْوَلَدُ"),
+        )
+        val result = analyzer.evaluate(
+            ReadingEvaluationInput(
+                story = story,
+                spokenTranscript = "شرب الولد",
+                elapsedSeconds = 10,
+                durationModeSeconds = 0,
+                previousBestWpm = 0,
+                previousBestAccuracy = 0,
+                completedSessionsCount = 0,
+                alreadyUnlockedBadgeIds = emptySet(),
+            ),
+        )
+        assertEquals(ErrorCategory.WORD_READING, result.wordEvaluations.first().errorCategory)
+        assertFalse(result.wordEvaluations.first().isCorrect)
     }
 
     @Test
@@ -150,8 +211,9 @@ class ArabicReadingAnalyzerTest {
             ),
         )
 
-        assertEquals(2, result.wrongWordsCount)
-        assertEquals(story.wordCount - 2, result.correctWordsCount)
+        assertEquals(0, result.wrongWordsCount)
+        assertEquals(story.wordCount, result.correctWordsCount)
+        assertEquals(2, result.wordEvaluations.count { it.isMinorError })
         assertEquals(1, result.errorCountsByCategory[ErrorCategory.HARAKAT])
         assertEquals(1, result.errorCountsByCategory[ErrorCategory.SHADDAH])
     }

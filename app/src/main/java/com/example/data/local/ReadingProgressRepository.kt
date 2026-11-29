@@ -4,6 +4,11 @@ import androidx.room.withTransaction
 import com.example.domain.model.BalloonRoundSummary
 import com.example.domain.model.ErrorCategory
 import com.example.domain.model.ReadingAssessmentResult
+import com.example.domain.model.Story
+import com.example.domain.model.StoryDifficulty
+import com.example.domain.model.StoryFocus
+import com.example.domain.model.StoryLength
+import com.example.domain.arabic.ArabicTextAnalyzer
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlin.math.max
@@ -25,11 +30,70 @@ class ReadingProgressRepository(
     private val wordErrorDao = database.wordErrorDao()
     private val badgeDao = database.badgeDao()
     private val balloonSessionDao = database.balloonSessionDao()
+    private val customStoryDao = database.customStoryDao()
 
     val allStudents: Flow<List<StudentProfileEntity>> = studentDao.observeAllStudents()
+
+    fun observeAllStories(): Flow<List<Story>> =
+        customStoryDao.observeAllCustomStories().map { customStories ->
+            com.example.data.stories.StoryLibraryRepository.allStories +
+                customStories.map { it.toDomainStory() }
+        }
+
+    suspend fun getStoryById(storyId: Int): Story? {
+        if (storyId >= 0) return com.example.data.stories.StoryLibraryRepository.getById(storyId)
+        return customStoryDao.getCustomStoryById(-storyId.toLong())?.toDomainStory()
+    }
+
+    suspend fun addCustomStory(
+        title: String,
+        emoji: String,
+        vocalizedText: String,
+        difficulty: StoryDifficulty,
+        focus: StoryFocus,
+        moral: String,
+    ): Int {
+        val id = customStoryDao.insertCustomStory(
+            CustomStoryEntity(
+                title = title.trim(),
+                emoji = emoji.ifBlank { "📖" },
+                difficulty = difficulty.name,
+                focus = focus.name,
+                moral = moral.trim(),
+                vocalizedText = vocalizedText.trim(),
+            ),
+        )
+        require(id in 1..Int.MAX_VALUE.toLong()) { "Custom story ID is outside the supported range." }
+        return -id.toInt()
+    }
+
+    suspend fun setStudentReadingLevel(studentId: Long, difficulty: StoryDifficulty) {
+        val student = studentDao.getStudentById(studentId)
+            ?: throw IllegalStateException("Student profile not found: $studentId")
+        studentDao.updateStudent(student.copy(readingLevel = difficulty.name))
+    }
+
+    private fun CustomStoryEntity.toDomainStory(): Story {
+        val tokens = ArabicTextAnalyzer.tokenizeVocalizedStory(vocalizedText)
+        return Story(
+            id = -id.toInt(),
+            title = title,
+            emoji = emoji,
+            difficulty = runCatching { StoryDifficulty.valueOf(difficulty) }.getOrDefault(StoryDifficulty.BEGINNER),
+            length = if (tokens.size >= 62) StoryLength.LONG else StoryLength.SHORT,
+            focus = runCatching { StoryFocus.valueOf(focus) }.getOrDefault(StoryFocus.GENERAL_FLUENCY),
+            moral = moral,
+            vocalizedText = vocalizedText,
+            tokens = tokens,
+        )
+    }
     val activeStudentId: Flow<Long?> = prefs.activeStudentId
     val showWordNumbers: Flow<Boolean> = prefs.showWordNumbers
     val fontSizeSp: Flow<Int> = prefs.fontSizeSp
+    val defaultDurationSeconds: Flow<Int> = prefs.defaultDurationSeconds
+    val engineMode: Flow<String> = prefs.engineMode
+    val preferOfflineSpeech: Flow<Boolean> = prefs.preferOfflineSpeech
+    val liveColoringEnabled: Flow<Boolean> = prefs.liveColoringEnabled
 
     fun observeStudent(studentId: Long): Flow<StudentProfileEntity?> =
         studentDao.observeStudentById(studentId)
@@ -100,6 +164,10 @@ class ReadingProgressRepository(
     suspend fun setShowWordNumbers(show: Boolean) = prefs.setShowWordNumbers(show)
 
     suspend fun setFontSizeSp(sizeSp: Int) = prefs.setFontSizeSp(sizeSp)
+    suspend fun setDefaultDurationSeconds(seconds: Int) = prefs.setDefaultDurationSeconds(seconds)
+    suspend fun setEngineMode(mode: String) = prefs.setEngineMode(mode)
+    suspend fun setPreferOfflineSpeech(preferOffline: Boolean) = prefs.setPreferOfflineSpeech(preferOffline)
+    suspend fun setLiveColoringEnabled(enabled: Boolean) = prefs.setLiveColoringEnabled(enabled)
 
     suspend fun getPreviousBestForStory(studentId: Long, storyId: Int): Pair<Int, Int> {
         val sessions = sessionDao.getSessionsForStory(studentId, storyId)
@@ -113,7 +181,7 @@ class ReadingProgressRepository(
     suspend fun getUnlockedBadgeIdsSnapshot(studentId: Long): Set<String> =
         badgeDao.getUnlockedBadgeIds(studentId).toSet()
 
-    suspend fun saveAssessmentResult(studentId: Long, result: ReadingAssessmentResult): Long {
+    suspend fun saveAssessmentResult(studentId: Long, result: ReadingAssessmentResult, storyLevel: Int? = null): Long {
         return database.withTransaction {
             val student = studentDao.getStudentById(studentId)
                 ?: throw IllegalStateException("Student profile not found: $studentId")
@@ -122,8 +190,9 @@ class ReadingProgressRepository(
                 .maxOfOrNull { it.starsEarned } ?: 0
             val starGain = max(0, result.starsEarned - previousBestStars)
 
-            val storyLevel = com.example.data.stories.StoryLibraryRepository.getById(result.storyId)
-                ?.difficulty?.levelNumber ?: 1
+            val resolvedStoryLevel = storyLevel
+                ?: com.example.data.stories.StoryLibraryRepository.getById(result.storyId)?.difficulty?.levelNumber
+                ?: 1
             val readingDateIso = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US)
                 .format(java.util.Date())
 
@@ -143,13 +212,13 @@ class ReadingProgressRepository(
                     starsEarned = result.starsEarned,
                     improvedOverPrevious = result.improvedOverPrevious,
                     recordingPath = result.recordingFilePath,
-                    storyLevel = storyLevel,
+                    storyLevel = resolvedStoryLevel,
                     readingDateIso = readingDateIso,
                 ),
             )
 
             val errorEntities = result.wordEvaluations
-                .filter { !it.isCorrect && it.errorCategory != null }
+                .filter { it.errorCategory != null }
                 .map { eval ->
                     WordErrorLogEntity(
                         sessionId = sessionId,
@@ -213,7 +282,7 @@ class ReadingProgressRepository(
 
             wordErrorDao.deleteErrorsForSession(sessionId)
             val updatedErrors = result.wordEvaluations
-                .filter { !it.isCorrect && it.errorCategory != null }
+                .filter { it.errorCategory != null }
                 .map { eval ->
                     WordErrorLogEntity(
                         sessionId = sessionId,

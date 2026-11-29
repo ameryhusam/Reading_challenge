@@ -87,20 +87,30 @@ object ArabicTextAnalyzer {
     fun levenshteinSimilarity(s1: String, s2: String): Double {
         if (s1 == s2) return 1.0
         if (s1.isEmpty() || s2.isEmpty()) return 0.0
-        val matrix = Array(s1.length + 1) { IntArray(s2.length + 1) }
-        for (i in 0..s1.length) matrix[i][0] = i
-        for (j in 0..s2.length) matrix[0][j] = j
+        val maxLen = max(s1.length, s2.length)
+        val maxEdits = (maxLen * 0.20).toInt()
+        if (kotlin.math.abs(s1.length - s2.length) > maxEdits) return 0.0
+
+        // Two-row dynamic programming avoids allocating a full matrix for every live word match.
+        var previous = IntArray(s2.length + 1) { it }
+        var current = IntArray(s2.length + 1)
         for (i in 1..s1.length) {
+            current[0] = i
+            var rowMinimum = current[0]
             for (j in 1..s2.length) {
                 val cost = if (s1[i - 1] == s2[j - 1]) 0 else 1
-                matrix[i][j] = min(
-                    min(matrix[i - 1][j] + 1, matrix[i][j - 1] + 1),
-                    matrix[i - 1][j - 1] + cost,
+                current[j] = min(
+                    min(previous[j] + 1, current[j - 1] + 1),
+                    previous[j - 1] + cost,
                 )
+                rowMinimum = min(rowMinimum, current[j])
             }
+            if (rowMinimum > maxEdits) return 0.0
+            val swap = previous
+            previous = current
+            current = swap
         }
-        val maxLen = max(s1.length, s2.length)
-        return (maxLen - matrix[s1.length][s2.length]).toDouble() / maxLen.toDouble()
+        return (maxLen - previous[s2.length]).toDouble() / maxLen.toDouble()
     }
 
     /**
@@ -121,16 +131,11 @@ object ArabicTextAnalyzer {
     }
 
     fun suggestErrorCategory(token: StoryToken, spokenNormalized: String?): ErrorCategory {
-        if (token.isDualForm) {
-            if (spokenNormalized == null || isDualEndingMismatch(token.normalizedWord, spokenNormalized)) {
-                return ErrorCategory.DUAL_FORM
-            }
+        if (spokenNormalized == null) return ErrorCategory.SKIPPED_OR_MISREAD
+        if (token.isDualForm && isDualEndingMismatch(token.normalizedWord, spokenNormalized)) {
             return ErrorCategory.DUAL_FORM
         }
-        if (token.hasShaddah) return ErrorCategory.SHADDAH
-        if (token.hasTanween) return ErrorCategory.TANWEEN
-        if (spokenNormalized == null) return ErrorCategory.SKIPPED_OR_MISREAD
-        return ErrorCategory.HARAKAT
+        return ErrorCategory.WORD_READING
     }
 
     fun buildWordTip(token: StoryToken, category: ErrorCategory): String {
@@ -143,9 +148,13 @@ object ArabicTextAnalyzer {
             ErrorCategory.TANWEEN ->
                 "كلمة «$clean» منوّنة — انطق نون التنوين بوضوح دون مدّها ياءً أو واواً."
             ErrorCategory.HARAKAT ->
-                "راجع تشكيل «$clean» حركةً بحركة؛ فالخطأ في حركة واحدة يجعل الكلمة خطأ."
+                "رَاجِعْ حَرَكَاتِ «$clean» حَرَكَةً حَرَكَةً؛ هَذِهِ مُلَاحَظَةٌ عَلَى التَّشْكِيلِ مَعَ صِحَّةِ حُرُوفِ الْكَلِمَةِ."
+            ErrorCategory.WORD_READING ->
+                "أُدِّيَتْ حُرُوفُ كَلِمَةِ «$clean» بِشَكْلٍ مُخْتَلِفٍ عَنِ النَّصِّ؛ أَعِدْ قِرَاءَتَهَا بِتَرْتِيبِ حُرُوفِهَا."
+            ErrorCategory.MINOR_TASHKEEL ->
+                "حُرُوفُ كَلِمَةِ «$clean» صَحِيحَةٌ، وَتَحْتَاجُ فَقَطْ إِلَى مُرَاجَعَةِ التَّشْكِيلِ."
             ErrorCategory.SKIPPED_OR_MISREAD ->
-                "كلمة «$clean» لم تُسمع أو نُطقت مختلفة عن النص المرقّم رقم ${token.index1Based}."
+                "كلمة «$clean» لم تُلتقط أو تم تجاوزها عند القراءة رقم ${token.index1Based}."
         }
     }
 
@@ -255,6 +264,7 @@ class LocalArabicReadingAnalyzer : ReadingAnalyzer {
         // Determine how far in the story the student reached if timed out early,
         // while also ensuring any skipped words before the furthest matched word count as wrong.
         val matchedSpokenIndices = mutableMapOf<Int, Int>() // tokenIndex -> spokenIndex
+        val diacriticMismatchTokenIndices = mutableSetOf<Int>()
         var searchCursor = 0
 
         for (i in tokens.indices) {
@@ -280,14 +290,16 @@ class LocalArabicReadingAnalyzer : ReadingAnalyzer {
                 }
 
                 if (isBaseMatch) {
-                    // Strict single-harakah rule when vocalized transcript is supplied
-                    if (spokenHasDiacritics && ArabicTextAnalyzer.containsAnyDiacritics(spokenClean)) {
-                        val expectedClean = ArabicTextAnalyzer.stripPunctuationOnly(token.rawWord)
-                        if (expectedClean != spokenClean) {
-                            continue
-                        }
-                    }
+                    // ASR commonly omits short vowels. Only flag tashkeel when the supplied
+                    // spoken token itself contains diacritics and its base letters still match.
                     foundIdx = j
+                    if (
+                        spokenHasDiacritics &&
+                        ArabicTextAnalyzer.containsAnyDiacritics(spokenClean) &&
+                        ArabicTextAnalyzer.stripPunctuationOnly(token.rawWord) != spokenClean
+                    ) {
+                        diacriticMismatchTokenIndices.add(i)
+                    }
                     break
                 }
             }
@@ -325,20 +337,28 @@ class LocalArabicReadingAnalyzer : ReadingAnalyzer {
             val finalCorrect: Boolean
             val category: ErrorCategory?
             val isManual: Boolean
+            val isMinorError: Boolean
 
             if (hasManualEntry) {
                 isManual = true
-                if (manualOverride == null) {
-                    finalCorrect = true
-                    category = null
-                } else {
-                    finalCorrect = false
-                    category = manualOverride
-                }
+                val manualIsMinor = manualOverride in setOf(
+                    ErrorCategory.HARAKAT,
+                    ErrorCategory.SHADDAH,
+                    ErrorCategory.TANWEEN,
+                    ErrorCategory.MINOR_TASHKEEL,
+                )
+                finalCorrect = manualOverride == null || manualIsMinor
+                category = manualOverride
+                isMinorError = manualOverride != null && manualIsMinor
             } else {
                 isManual = false
+                isMinorError = baseCorrect && idx in diacriticMismatchTokenIndices
                 finalCorrect = baseCorrect
-                category = if (baseCorrect) null else ArabicTextAnalyzer.suggestErrorCategory(token, spokenNormGuess)
+                category = when {
+                    isMinorError -> ErrorCategory.MINOR_TASHKEEL
+                    baseCorrect -> null
+                    else -> ArabicTextAnalyzer.suggestErrorCategory(token, spokenNormGuess)
+                }
             }
 
             val tip = category?.let { ArabicTextAnalyzer.buildWordTip(token, it) } ?: ""
@@ -350,6 +370,7 @@ class LocalArabicReadingAnalyzer : ReadingAnalyzer {
                 errorCategory = category,
                 correctionTipAr = tip,
                 isManuallyMarked = isManual,
+                isMinorError = isMinorError,
             )
         }
 
@@ -403,7 +424,7 @@ class LocalArabicReadingAnalyzer : ReadingAnalyzer {
         if (input.story.focus == StoryFocus.DUAL_FORM && accuracyPercent >= 85) tryUnlock("dual_master")
         if (input.story.focus == StoryFocus.SHADDAH_TANWEEN && accuracyPercent >= 85) tryUnlock("shaddah_tanween_star")
         if (improvedOverPrevious) tryUnlock("improvement_leap")
-        if (accuracyPercent == 100 && evaluations.size == tokens.size) tryUnlock("perfect_tashkeel")
+        if (accuracyPercent == 100 && evaluations.size == tokens.size && evaluations.none { it.isMinorError }) tryUnlock("perfect_tashkeel")
         if (input.completedSessionsCount + 1 >= 3) tryUnlock("reading_streak_3")
 
         return ReadingAssessmentResult(
