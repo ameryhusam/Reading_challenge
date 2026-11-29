@@ -48,6 +48,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     )
 
     private val _filterState = MutableStateFlow(LibraryFilterState())
+    private val _wordBankError = MutableStateFlow<String?>(null)
+    val wordBankError: StateFlow<String?> = _wordBankError.asStateFlow()
     val filterState: StateFlow<LibraryFilterState> = _filterState.asStateFlow()
 
     val allStudents: StateFlow<List<StudentProfileEntity>> = repository.allStudents
@@ -191,11 +193,27 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun saveBalloonWord(word: String, category: String, difficulty: String, enabled: Boolean, id: Long? = null) {
-        viewModelScope.launch { repository.saveBalloonWord(word, category, difficulty, enabled, id) }
+        viewModelScope.launch {
+            runCatching { repository.saveBalloonWord(word, category, difficulty, enabled, id) }
+                .onFailure { _wordBankError.value = it.message ?: "تعذّر حفظ الكلمة." }
+        }
     }
 
-    fun deleteBalloonWord(id: Long) { viewModelScope.launch { repository.deleteBalloonWord(id) } }
-    fun setBalloonWordEnabled(id: Long, enabled: Boolean) { viewModelScope.launch { repository.setBalloonWordEnabled(id, enabled) } }
+    fun deleteBalloonWord(id: Long) {
+        viewModelScope.launch {
+            runCatching { repository.deleteBalloonWord(id) }
+                .onFailure { _wordBankError.value = it.message ?: "تعذّر حذف الكلمة." }
+        }
+    }
+
+    fun setBalloonWordEnabled(id: Long, enabled: Boolean) {
+        viewModelScope.launch {
+            runCatching { repository.setBalloonWordEnabled(id, enabled) }
+                .onFailure { _wordBankError.value = it.message ?: "تعذّر تحديث حالة الكلمة." }
+        }
+    }
+
+    fun clearWordBankError() { _wordBankError.value = null }
 
     fun nextStoryId(currentStoryId: Int): Int {
         val stories = allStories.value
