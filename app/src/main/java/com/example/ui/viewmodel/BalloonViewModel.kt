@@ -109,8 +109,24 @@ class BalloonViewModel(application: Application) : AndroidViewModel(application)
     private val poppedWordsList = mutableListOf<String>()
     private val missedWordsList = mutableListOf<String>()
     private val recentWordCooldowns = mutableMapOf<String, Long>()
+    private var editableWordBank: List<BalloonWordEntry> = WordBalloonBank.allWords
 
     init {
+        viewModelScope.launch {
+            repository.seedDefaultBalloonWords()
+            repository.observeBalloonWordBank().collect { rows ->
+                editableWordBank = rows.filter { it.enabled }.mapNotNull { row ->
+                    val category = runCatching { BalloonCategory.valueOf(row.category) }.getOrNull() ?: return@mapNotNull null
+                    val normalized = ArabicTextAnalyzer.normalizeWord(row.vocalizedWord)
+                    BalloonWordEntry(
+                        vocalizedWord = row.vocalizedWord,
+                        normalizedWord = normalized,
+                        category = category,
+                        isDualForm = ArabicTextAnalyzer.detectDualForm(row.vocalizedWord, normalized),
+                    )
+                }
+            }
+        }
         viewModelScope.launch { preferences.balloonCategory.collect { raw -> _uiState.update { it.copy(selectedCategory = runCatching { BalloonCategory.valueOf(raw) }.getOrDefault(BalloonCategory.ALL)) } } }
         viewModelScope.launch { preferences.balloonSpeed.collect { raw -> _uiState.update { it.copy(selectedSpeed = runCatching { BalloonSpeed.valueOf(raw) }.getOrDefault(BalloonSpeed.MEDIUM)) } } }
         viewModelScope.launch { preferences.balloonDuration.collect { raw -> _uiState.update { it.copy(selectedDuration = BalloonDuration.entries.firstOrNull { it.seconds == raw } ?: BalloonDuration.ONE_MINUTE, remainingSeconds = raw) } } }
@@ -558,7 +574,15 @@ class BalloonViewModel(application: Application) : AndroidViewModel(application)
         initialY: Float,
         nowMillis: Long,
     ): ActiveBalloon {
-        val bank = WordBalloonBank.wordsForCategory(category, level)
+        val enabledWords = editableWordBank
+        val categoryWords = if (category == BalloonCategory.ALL) enabledWords else enabledWords.filter { it.category == category }
+        val bank = categoryWords.filter { word ->
+            when (level) {
+                StoryDifficulty.BEGINNER -> word.normalizedWord.length <= 6
+                StoryDifficulty.INTERMEDIATE -> word.normalizedWord.length <= 8
+                StoryDifficulty.ADVANCED -> true
+            }
+        }.ifEmpty { categoryWords }.ifEmpty { enabledWords }.ifEmpty { WordBalloonBank.allWords }
         val activeNormalized = existing.map { it.word.normalizedWord }.toSet()
         val available = bank.filter { entry ->
             val cooldownAt = recentWordCooldowns[entry.normalizedWord] ?: 0L
