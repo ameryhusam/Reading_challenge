@@ -52,6 +52,8 @@ private val wordDifficulties = listOf(
 @Composable
 fun BalloonWordBankScreen(
     words: List<BalloonWordEntity>,
+    errorMessage: String?,
+    onClearError: () -> Unit,
     onSave: (String, String, String, Boolean, Long?) -> Unit,
     onDelete: (Long) -> Unit,
     onToggleEnabled: (Long, Boolean) -> Unit,
@@ -80,6 +82,7 @@ fun BalloonWordBankScreen(
                     Text("إِدَارَةُ قَامُوسِ الْبَالُونَاتِ", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                     Text("أَضِفْ كَلِمَاتٍ، وَحَدِّثْهَا، أَوْ أَوْقِفْ ظُهُورَهَا فِي اللُّعْبَةِ دُونَ حَذْفِهَا.", style = MaterialTheme.typography.bodyMedium)
                     Text("الكلمات النشطة: ${words.count { it.enabled }} من ${words.size}", style = MaterialTheme.typography.labelLarge)
+                    if (errorMessage != null) { Text(errorMessage, color = MaterialTheme.colorScheme.error); TextButton(onClick = onClearError) { Text("إغلاق") } }
                 }
             }
         }
