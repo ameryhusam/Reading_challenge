@@ -172,6 +172,13 @@ fun MainAppScreen(
     var showProfileDialog by remember { mutableStateOf(false) }
     var showAddStoryDialog by remember { mutableStateOf(false) }
 
+    val requiresInitialStudentName = activeStudent?.name == "بَطَلُ الْقِرَاءَةِ" ||
+        activeStudent?.name == "قَارِئٌ جَدِيدٌ"
+
+    LaunchedEffect(activeStudent?.id, activeStudent?.name) {
+        if (requiresInitialStudentName) showProfileDialog = true
+    }
+
     fun openReader(storyId: Int, durationSec: Int?) {
         val durArg = durationSec ?: -1
         navController.navigate("reader/$storyId?duration=$durArg")
@@ -488,8 +495,17 @@ fun MainAppScreen(
             students = allStudents,
             activeStudentId = activeStudentId,
             onSelectStudent = appViewModel::selectStudent,
-            onCreateStudent = appViewModel::createStudent,
-            onDismiss = { showProfileDialog = false },
+            onCreateStudent = { name, avatar, age ->
+                val currentId = activeStudentId
+                if (requiresInitialStudentName && currentId != null) {
+                    appViewModel.updateStudentProfile(currentId, name, avatar, age)
+                } else {
+                    appViewModel.createStudent(name, avatar, age)
+                }
+            },
+            onDismiss = { if (!requiresInitialStudentName) showProfileDialog = false },
+            initialCreateMode = requiresInitialStudentName,
+            requireName = requiresInitialStudentName,
         )
     }
 }
