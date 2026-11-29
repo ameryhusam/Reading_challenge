@@ -173,6 +173,7 @@ fun MainAppScreen(
 
     var showProfileDialog by remember { mutableStateOf(false) }
     var showAddStoryDialog by remember { mutableStateOf(false) }
+    var storyToEdit by remember { mutableStateOf<com.example.domain.model.Story?>(null) }
 
     val requiresInitialStudentName = activeStudent?.name == "بَطَلُ الْقِرَاءَةِ" ||
         activeStudent?.name == "قَارِئٌ جَدِيدٌ"
@@ -352,7 +353,9 @@ fun MainAppScreen(
                         composable(ROUTE_LIBRARY) {
                             LibraryScreen(
                                 customStories = customStories,
-                                onAddStory = { showAddStoryDialog = true },
+                                onAddStory = { storyToEdit = null; showAddStoryDialog = true },
+                                onEditStory = { story -> storyToEdit = story; showAddStoryDialog = true },
+                                onDeleteStory = { story -> appViewModel.deleteCustomStory(story.id) {} },
                             )
                         }
 
@@ -474,10 +477,19 @@ fun MainAppScreen(
 
     if (showAddStoryDialog) {
         AddStoryDialog(
-            onDismiss = { showAddStoryDialog = false },
+            initialStory = storyToEdit,
+            onDismiss = { showAddStoryDialog = false; storyToEdit = null },
             onSave = { title, emoji, text, difficulty, focus, moral ->
-                appViewModel.addCustomStory(title, emoji, text, difficulty, focus, moral) {
-                    showAddStoryDialog = false
+                val editing = storyToEdit
+                if (editing == null) {
+                    appViewModel.addCustomStory(title, emoji, text, difficulty, focus, moral) {
+                        showAddStoryDialog = false
+                    }
+                } else {
+                    appViewModel.updateCustomStory(editing, title, emoji, text, difficulty, focus, moral) {
+                        showAddStoryDialog = false
+                        storyToEdit = null
+                    }
                 }
             },
         )
