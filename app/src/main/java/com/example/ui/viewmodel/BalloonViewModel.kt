@@ -480,7 +480,7 @@ class BalloonViewModel(application: Application) : AndroidViewModel(application)
         if (raw.isBlank() || raw == trainingLastTranscript) return
         trainingLastTranscript = raw
         val target = _uiState.value.trainingWord ?: return
-        val spoken = raw.split(Regex("\\\\s+")).lastOrNull().orEmpty()
+        val spoken = raw.split(Regex("\\s+")).lastOrNull().orEmpty()
         val wasCorrect = ArabicTextAnalyzer.normalizeWord(spoken) == target.normalizedWord
         viewModelScope.launch {
             val studentId = repository.activeStudentId.firstOrNull() ?: repository.ensureDefaultStudent()
@@ -492,9 +492,9 @@ class BalloonViewModel(application: Application) : AndroidViewModel(application)
                     trainingStreak = streak,
                     trainingMastered = mastered,
                     trainingFeedback = when {
-                        mastered -> "أَحْسَنْتَ! أَتْقَنْتَ الْكَلِمَةَ. يُمْكِنُكَ الِانْتِقَالُ لِلْكَلِمَةِ التَّالِيَةِ.",
-                        wasCorrect -> "قِرَاءَةٌ صَحِيحَةٌ! بَقِيَ ${3 - streak} مِنَ الْمُحَاوَلَاتِ الصَّحِيحَةِ.",
-                        else -> "حَاوِلْ مَرَّةً أُخْرَى. اسْمَعِ الْكَلِمَةَ ثُمَّ أَعِدْ قِرَاءَتَهَا.",
+                        mastered -> "أَحْسَنْتَ! أَتْقَنْتَ الْكَلِمَةَ. يُمْكِنُكَ الِانْتِقَالُ لِلْكَلِمَةِ التَّالِيَةِ."
+                        wasCorrect -> "قِرَاءَةٌ صَحِيحَةٌ! بَقِيَ ${3 - streak} مِنَ الْمُحَاوَلَاتِ الصَّحِيحَةِ."
+                        else -> "حَاوِلْ مَرَّةً أُخْرَى. اسْمَعِ الْكَلِمَةَ ثُمَّ أَعِدْ قِرَاءَتَهَا."
                     },
                     isTrainingListening = !mastered,
                 )
