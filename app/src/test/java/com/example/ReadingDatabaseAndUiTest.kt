@@ -563,6 +563,7 @@ class ReadingDatabaseAndUiTest {
         // Opening through Room (not calling Migration.migrate manually) exercises the
         // registered migration chain and Room's final-schema validation.
         val upgraded = Room.databaseBuilder(context, AppDatabase::class.java, dbName)
+            .allowMainThreadQueries()
             .addMigrations(
                 AppDatabase.MIGRATION_1_2,
                 AppDatabase.MIGRATION_2_3,
