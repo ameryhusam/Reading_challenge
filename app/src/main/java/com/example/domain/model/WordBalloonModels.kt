@@ -176,6 +176,7 @@ object BalloonWordMatcher {
         val spokenClean = ArabicTextAnalyzer.stripPunctuationOnly(rawSpokenToken)
         val spokenNorm = ArabicTextAnalyzer.normalizeWord(rawSpokenToken)
         if (spokenNorm.isEmpty()) return false
+        if (balloonWord.normalizedWord.lastOrNull() != spokenNorm.lastOrNull()) return false
 
         if (balloonWord.isDualForm && ArabicTextAnalyzer.isDualEndingMismatch(balloonWord.normalizedWord, spokenNorm)) {
             return false

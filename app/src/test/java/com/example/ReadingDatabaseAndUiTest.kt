@@ -407,7 +407,22 @@ class ReadingDatabaseAndUiTest {
         AppDatabase.MIGRATION_3_4.migrate(db)
         AppDatabase.MIGRATION_4_5.migrate(db)
         AppDatabase.MIGRATION_5_6.migrate(db)
+        db.execSQL(
+            "INSERT INTO word_practice_items (studentId, normalizedWord, vocalizedWord, missCount, consecutiveCorrect, mastered, firstSeenAt, lastMissedAt, lastPracticedAt) VALUES (1, 'مبتكره', 'مُبْتَكِرَةٌ', 1, 0, 0, 1, 1, 0)",
+        )
+        db.execSQL(
+            "INSERT INTO balloon_word_bank (vocalizedWord, normalizedWord, category, difficulty, enabled, createdAt, updatedAt) VALUES ('مُبْتَكِرَةٌ', 'مبتكره', 'CHALLENGE_WORDS', 'ADVANCED', 1, 1, 1)",
+        )
+        AppDatabase.MIGRATION_6_7.migrate(db)
 
+        db.query("SELECT normalizedWord FROM word_practice_items").use { cursor ->
+            assertTrue(cursor.moveToFirst())
+            assertEquals("مبتكرة", cursor.getString(0))
+        }
+        db.query("SELECT normalizedWord FROM balloon_word_bank").use { cursor ->
+            assertTrue(cursor.moveToFirst())
+            assertEquals("مبتكرة", cursor.getString(0))
+        }
         db.query("SELECT storyLevel, readingDateIso FROM reading_sessions").use { cursor ->
             assertEquals(2, cursor.columnCount)
         }

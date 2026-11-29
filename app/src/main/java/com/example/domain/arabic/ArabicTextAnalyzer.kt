@@ -72,8 +72,6 @@ object ArabicTextAnalyzer {
             .replace(DIACRITICS_REGEX, "")
             .replace(PUNCTUATION_REGEX, "")
             .replace(Regex("[أإآٱ]"), "ا")
-            .replace(Regex("ة$"), "ه")
-            .replace(Regex("ى$"), "ي")
             .trim()
     }
 
@@ -279,6 +277,9 @@ class LocalArabicReadingAnalyzer : ReadingAnalyzer {
                 if (j in matchedSpokenIndices.values) continue
                 val (spokenClean, spokenNorm) = spokenPairs[j]
 
+                if (token.normalizedWord.lastOrNull() != spokenNorm.lastOrNull()) {
+                    continue
+                }
                 if (token.isDualForm && ArabicTextAnalyzer.isDualEndingMismatch(token.normalizedWord, spokenNorm)) {
                     // Explicit dual mismatch -> do NOT mark as correct
                     continue

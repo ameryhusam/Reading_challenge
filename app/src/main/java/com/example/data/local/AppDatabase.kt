@@ -18,7 +18,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         WordPracticeEntity::class,
         BalloonWordEntity::class,
     ],
-    version = 6,
+    version = 7,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -125,6 +125,28 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        // Rebuild stored normalized words using the stricter Arabic orthographic rules.
+        // This preserves distinct final letters (ة/ه and ى/ي) in existing learner data.
+        val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                listOf("word_practice_items", "balloon_word_bank").forEach { table ->
+                    val updates = mutableListOf<Pair<Long, String>>()
+                    db.query("SELECT id, vocalizedWord FROM $table").use { cursor ->
+                        while (cursor.moveToNext()) {
+                            updates += cursor.getLong(0) to
+                                com.example.domain.arabic.ArabicTextAnalyzer.normalizeWord(cursor.getString(1))
+                        }
+                    }
+                    updates.forEach { (id, normalized) ->
+                        db.execSQL(
+                            "UPDATE $table SET normalizedWord = ? WHERE id = ?",
+                            arrayOf(normalized, id),
+                        )
+                    }
+                }
+            }
+        }
+
         @Volatile
         private var INSTANCE: AppDatabase? = null
 
@@ -135,7 +157,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "tahaddi_alqiraah_db",
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
                     .build()
                     .also { INSTANCE = it }
             }

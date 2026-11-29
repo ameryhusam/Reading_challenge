@@ -133,6 +133,17 @@ class BalloonGameTest {
     }
 
     @Test
+    fun balloon_matcher_does_not_merge_taa_marbuta_with_haa() {
+        val entry = BalloonWordEntry(
+            vocalizedWord = "مَدْرَسَةٌ",
+            normalizedWord = "مدرسة",
+            category = BalloonCategory.CHALLENGE_WORDS,
+            isDualForm = false,
+        )
+        assertFalse(BalloonWordMatcher.matches(entry, "مَدْرَسَهُ"))
+    }
+
+    @Test
     fun `balloon matcher pops exact spoken word and rejects dual ending mismatch`() {
         val dualEntry = BalloonWordEntry(
             vocalizedWord = "صَدِيقَيْنِ",

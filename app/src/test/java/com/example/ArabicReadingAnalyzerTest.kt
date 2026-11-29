@@ -21,6 +21,38 @@ class ArabicReadingAnalyzerTest {
     private val analyzer = LocalArabicReadingAnalyzer()
 
     @Test
+    fun normalization_preserves_taa_marbuta_and_alif_maqsura_as_distinct_letters() {
+        assertEquals("مبتكرة", ArabicTextAnalyzer.normalizeWord("مُبْتَكِرَةٌ"))
+        assertEquals("مبتكره", ArabicTextAnalyzer.normalizeWord("مُبْتَكِرَهُ"))
+        assertFalse(
+            ArabicTextAnalyzer.normalizeWord("مُبْتَكِرَةٌ") ==
+                ArabicTextAnalyzer.normalizeWord("مُبْتَكِرَهُ"),
+        )
+        assertEquals("فتى", ArabicTextAnalyzer.normalizeWord("فَتَى"))
+        assertEquals("فتي", ArabicTextAnalyzer.normalizeWord("فَتِي"))
+    }
+
+    @Test
+    fun evaluator_rejects_a_different_final_arabic_letter_even_when_words_are_similar() = runTest {
+        val story = Story(
+            id = 105, title = "اختبار التاء المربوطة", emoji = "📖",
+            difficulty = StoryDifficulty.BEGINNER, length = StoryLength.SHORT,
+            focus = StoryFocus.GENERAL_FLUENCY, moral = "",
+            vocalizedText = "مَدْرَسَةٌ",
+            tokens = ArabicTextAnalyzer.tokenizeVocalizedStory("مَدْرَسَةٌ"),
+        )
+        val result = analyzer.evaluate(
+            ReadingEvaluationInput(
+                story = story, spokenTranscript = "مَدْرَسَهُ", elapsedSeconds = 8,
+                durationModeSeconds = 0, previousBestWpm = 0, previousBestAccuracy = 0,
+                completedSessionsCount = 0, alreadyUnlockedBadgeIds = emptySet(),
+            ),
+        )
+        assertEquals(0, result.correctWordsCount)
+        assertEquals(1, result.wrongWordsCount)
+    }
+
+    @Test
     fun `tokenizer numbers words sequentially and detects dual shaddah and tanween`() {
         val text = "كُرْسِيَّانِ جَمِيلَانِ لِصَدِيقَيْنِ مُتَحَابَّيْنِ صَبَاحًا"
         val tokens = ArabicTextAnalyzer.tokenizeVocalizedStory(text)
