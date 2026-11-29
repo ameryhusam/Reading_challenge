@@ -242,7 +242,7 @@ class ReadingDatabaseAndUiTest {
             category = com.example.domain.model.BalloonCategory.ALL,
             speed = com.example.domain.model.BalloonSpeed.MEDIUM,
             durationSeconds = 60, elapsedSeconds = 60, poppedWordsCount = 4,
-            missedWordsCount = 2, wordsPerMinute = 4, accuracyPercent = 67,
+            missedWordsCount = 3, wordsPerMinute = 4, accuracyPercent = 57,
             pointsEarned = 20, poppedWords = emptyList(),
             missedWords = listOf("صَبَاحًا", "صَبَاحًا", "مُعَلِّمٌ"),
         )
