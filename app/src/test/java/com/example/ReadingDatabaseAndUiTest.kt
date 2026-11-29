@@ -78,6 +78,30 @@ class ReadingDatabaseAndUiTest {
     }
 
     @Test
+    fun `first launch profile can be named without resetting saved progress`() = runTest {
+        val studentId = repository.createAndSelectStudent("بَطَلُ الْقِرَاءَةِ", "🦁", 9)
+        val story = StoryLibraryRepository.getById(1)!!
+        val assessment = LocalArabicReadingAnalyzer().evaluate(
+            ReadingEvaluationInput(
+                story = story, spokenTranscript = story.vocalizedText, elapsedSeconds = 60,
+                durationModeSeconds = 60, previousBestWpm = 0, previousBestAccuracy = 0,
+                completedSessionsCount = 0, alreadyUnlockedBadgeIds = emptySet(),
+            ),
+        )
+        repository.saveAssessmentResult(studentId, assessment)
+        repository.updateStudentProfile(studentId, "مَرْيَمُ", "🦋", 10)
+        val student = repository.observeStudent(studentId).first()
+        assertEquals("مَرْيَمُ", student?.name)
+        assertEquals(assessment.pointsEarned, student?.totalPoints)
+        assertEquals(1, repository.observeSessions(studentId).first().size)
+    }
+
+    @Test
+    fun `tashkeel assessment defaults to high accuracy`() = runTest {
+        assertEquals("HIGH", repository.assessmentAccuracyMode.first())
+    }
+
+    @Test
     fun `story library has over 30 vocalized stories and level 2 and 3 have over 60 words`() {
         val stories = StoryLibraryRepository.allStories
         assertTrue("Expected > 30 stories, got ${stories.size}", stories.size > 30)
