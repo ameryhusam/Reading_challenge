@@ -1,8 +1,8 @@
 package com.example.domain.model
 
 enum class AssessmentAccuracyMode(val labelAr: String) {
-    HIGH("دَقِيقٌ"),
-    BASE_WORDS_ONLY("تَرْكِيزٌ عَلَى الْكَلِمَةِ"),
+    HIGH("دِقَّةٌ عَالِيَةٌ"),
+    BASE_WORDS_ONLY("تَقْيِيمُ الْكَلِمَةِ دُونَ الْحَرَكَاتِ"),
 }
 
 enum class ErrorCategory(
