@@ -124,7 +124,7 @@ class ReadingProgressRepository(
         if (existingId == null) return balloonWordDao.insert(BalloonWordEntity(vocalizedWord = clean, normalizedWord = normalized, category = category, difficulty = difficulty, enabled = enabled, createdAt = now, updatedAt = now))
         val existing = balloonWordDao.getById(existingId)
             ?: throw IllegalArgumentException("Word to update was not found.")
-        balloonWordDao.update(existing.copy(vocalizedWord = clean, category = category, difficulty = difficulty, enabled = enabled, updatedAt = now))
+        balloonWordDao.update(existing.copy(vocalizedWord = clean, normalizedWord = normalized, category = category, difficulty = difficulty, enabled = enabled, updatedAt = now))
         existingId
     }
 
