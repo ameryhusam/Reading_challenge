@@ -251,6 +251,11 @@ class ReadingProgressRepository(
                 wordErrorDao.insertAll(errorEntities)
             }
 
+            recordWordsForPractice(
+                studentId,
+                result.wordEvaluations.filter { !it.isCorrect }.map { it.token.rawWord },
+            )
+
             if (result.unlockedBadges.isNotEmpty()) {
                 badgeDao.insertBadges(
                     result.unlockedBadges.map { badge ->
@@ -315,6 +320,11 @@ class ReadingProgressRepository(
                 wordErrorDao.insertAll(updatedErrors)
             }
 
+            recordWordsForPractice(
+                studentId,
+                result.wordEvaluations.filter { !it.isCorrect }.map { it.token.rawWord },
+            )
+
             if (result.unlockedBadges.isNotEmpty()) {
                 badgeDao.insertBadges(
                     result.unlockedBadges.map { badge ->
@@ -339,6 +349,35 @@ class ReadingProgressRepository(
 
     fun observeWordPracticeItems(studentId: Long): Flow<List<WordPracticeEntity>> =
         wordPracticeDao.observeForStudent(studentId)
+
+    private suspend fun recordWordsForPractice(studentId: Long, words: List<String>) {
+        words.groupBy { ArabicTextAnalyzer.normalizeWord(it) }
+            .filterKeys { it.isNotBlank() }
+            .forEach { (normalized, occurrences) ->
+                val rawWord = occurrences.last()
+                val existing = wordPracticeDao.find(studentId, normalized)
+                if (existing == null) {
+                    wordPracticeDao.insert(
+                        WordPracticeEntity(
+                            studentId = studentId,
+                            normalizedWord = normalized,
+                            vocalizedWord = rawWord,
+                            missCount = occurrences.size,
+                        ),
+                    )
+                } else {
+                    wordPracticeDao.update(
+                        existing.copy(
+                            vocalizedWord = rawWord,
+                            missCount = existing.missCount + occurrences.size,
+                            consecutiveCorrect = 0,
+                            mastered = false,
+                            lastMissedAt = System.currentTimeMillis(),
+                        ),
+                    )
+                }
+            }
+    }
 
     suspend fun recordWordTrainingAttempt(
         studentId: Long,
@@ -383,33 +422,7 @@ class ReadingProgressRepository(
             )
 
             // Every missed balloon becomes a persistent, student-specific practice priority.
-            summary.missedWords
-                .groupBy { ArabicTextAnalyzer.normalizeWord(it) }
-                .filterKeys { it.isNotBlank() }
-                .forEach { (normalized, occurrences) ->
-                    val rawWord = occurrences.last()
-                    val existing = wordPracticeDao.find(studentId, normalized)
-                    if (existing == null) {
-                        wordPracticeDao.insert(
-                            WordPracticeEntity(
-                                studentId = studentId,
-                                normalizedWord = normalized,
-                                vocalizedWord = rawWord,
-                                missCount = occurrences.size,
-                            ),
-                        )
-                    } else {
-                        wordPracticeDao.update(
-                            existing.copy(
-                                vocalizedWord = rawWord,
-                                missCount = existing.missCount + occurrences.size,
-                                consecutiveCorrect = 0,
-                                mastered = false,
-                                lastMissedAt = System.currentTimeMillis(),
-                            ),
-                        )
-                    }
-                }
+            recordWordsForPractice(studentId, summary.missedWords)
 
             studentDao.updateStudent(
                 student.copy(
