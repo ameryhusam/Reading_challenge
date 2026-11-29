@@ -7,6 +7,11 @@ import com.example.data.local.AppDatabase
 import com.example.data.local.LocalPreferencesRepository
 import com.example.data.local.ReadingProgressRepository
 import com.example.data.stories.StoryLibraryRepository
+import com.example.domain.arabic.ArabicTextAnalyzer
+import com.example.domain.model.Story
+import com.example.domain.model.StoryDifficulty
+import com.example.domain.model.StoryFocus
+import com.example.domain.model.StoryLength
 import com.example.domain.arabic.LocalArabicReadingAnalyzer
 import com.example.domain.arabic.ReadingEvaluationInput
 import kotlinx.coroutines.flow.first
@@ -184,6 +189,39 @@ class ReadingDatabaseAndUiTest {
         assertEquals(audited.pointsEarned, student?.totalPoints)
         assertEquals(0, sessions.first().wrongWords)
         assertEquals(1, errors.size)
+    }
+
+    @Test
+    fun `misread story words are added to the same prioritized training queue`() = runTest {
+        val studentId = repository.createAndSelectStudent("آدَمُ", "🐼", 9)
+        val text = "كَتَبَ الْوَلَدُ"
+        val story = Story(
+            id = 900,
+            title = "اختبار القراءة",
+            emoji = "📖",
+            difficulty = StoryDifficulty.BEGINNER,
+            length = StoryLength.SHORT,
+            focus = StoryFocus.GENERAL_FLUENCY,
+            moral = "",
+            vocalizedText = text,
+            tokens = ArabicTextAnalyzer.tokenizeVocalizedStory(text),
+        )
+        val result = LocalArabicReadingAnalyzer().evaluate(
+            ReadingEvaluationInput(
+                story = story,
+                spokenTranscript = "شَرِبَ الْوَلَدُ",
+                elapsedSeconds = 10,
+                durationModeSeconds = 0,
+                previousBestWpm = 0,
+                previousBestAccuracy = 0,
+                completedSessionsCount = 0,
+                alreadyUnlockedBadgeIds = emptySet(),
+            ),
+        )
+        repository.saveAssessmentResult(studentId, result)
+        val queue = repository.observeWordPracticeItems(studentId).first()
+        assertEquals(1, queue.size)
+        assertEquals("كتب", queue.single().normalizedWord)
     }
 
     @Test
