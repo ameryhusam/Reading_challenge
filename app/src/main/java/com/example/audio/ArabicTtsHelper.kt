@@ -5,7 +5,14 @@ import android.speech.tts.TextToSpeech
 import android.util.Log
 import java.util.Locale
 
-class ArabicTtsHelper(context: Context) {
+interface BalloonTextToSpeechController {
+    override fun speak(text: String): Boolean
+    override fun stop()
+    override fun shutdown()
+}
+
+/** Android TextToSpeech adapter used by the production application. */
+class ArabicTtsHelper(context: Context) : BalloonTextToSpeechController {
 
     private var tts: TextToSpeech? = null
     private var isReady = false
