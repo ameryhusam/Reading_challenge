@@ -12,6 +12,7 @@ import com.example.audio.SpeechRecognitionHelper
 import com.example.data.local.AppDatabase
 import com.example.data.local.LocalPreferencesRepository
 import com.example.data.local.ReadingProgressRepository
+import com.example.data.stories.StoryLibraryRepository
 import com.example.domain.arabic.ArabicTextAnalyzer
 import com.example.domain.arabic.LocalArabicReadingAnalyzer
 import com.example.domain.arabic.ReadingAnalyzer
