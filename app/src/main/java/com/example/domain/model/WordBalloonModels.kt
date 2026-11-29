@@ -64,6 +64,7 @@ data class BalloonWordEntry(
     val normalizedWord: String,
     val category: BalloonCategory,
     val isDualForm: Boolean,
+    val difficulty: StoryDifficulty = StoryDifficulty.INTERMEDIATE,
 )
 
 data class ActiveBalloon(
@@ -100,7 +101,13 @@ object WordBalloonBank {
             vocalizedWord = word,
             normalizedWord = normalized,
             category = category,
-            isDualForm = ArabicTextAnalyzer.detectDualForm(word, normalized),\n            difficulty = when {\n                category == BalloonCategory.CHALLENGE_WORDS -> StoryDifficulty.ADVANCED\n                normalized.length <= 6 -> StoryDifficulty.BEGINNER\n                normalized.length <= 8 -> StoryDifficulty.INTERMEDIATE\n                else -> StoryDifficulty.ADVANCED\n            },
+            isDualForm = ArabicTextAnalyzer.detectDualForm(word, normalized),
+            difficulty = when {
+                category == BalloonCategory.CHALLENGE_WORDS -> StoryDifficulty.ADVANCED
+                normalized.length <= 6 -> StoryDifficulty.BEGINNER
+                normalized.length <= 8 -> StoryDifficulty.INTERMEDIATE
+                else -> StoryDifficulty.ADVANCED
+            },
         )
     }
 
