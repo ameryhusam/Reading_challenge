@@ -115,7 +115,7 @@ private val TOP_TABS = listOf(
     ),
     TopTabItem(
         route = ROUTE_WORD_TRAINING,
-        label = "تَدْرِيبُ الْكَلِمَاتِ",
+        label = "تَدْرِيبٌ",
         selectedIcon = Icons.Filled.CheckCircle,
         unselectedIcon = Icons.Outlined.CheckCircle,
         testTag = "nav_word_training",
@@ -380,10 +380,6 @@ fun MainAppScreen(
                             BalloonGameScreen(
                                 uiState = balloonUiState,
                                 balloonSessions = balloonSessions,
-                                onSelectCategory = balloonViewModel::selectCategory,
-                                onSelectSpeed = balloonViewModel::selectSpeed,
-                                onSelectDuration = balloonViewModel::selectDuration,
-                                onTogglePreferOffline = balloonViewModel::setPreferOfflineSpeech,
                                 onStartGame = balloonViewModel::startGame,
                                 onStopGame = balloonViewModel::stopGame,
                                 onSubmitManualWord = balloonViewModel::submitManualWord,
@@ -435,7 +431,6 @@ fun MainAppScreen(
                                 onSelectBalloonLevel = balloonViewModel::selectLevel,
                                 onSelectBalloonFontStyle = balloonViewModel::selectBalloonFontStyle,
                                 onAdjustBalloonFontSize = balloonViewModel::adjustBalloonFontSize,
-                                onToggleBalloonOffline = balloonViewModel::setPreferOfflineSpeech,
                                 onSelectAssessmentAccuracyMode = appViewModel::setAssessmentAccuracyMode,
                             )
                         }
