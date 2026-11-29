@@ -405,7 +405,7 @@ fun ReadingChallengeScreen(
                         ) {
                             Text(
                                 text = if (result != null) {
-                                    "النَّصُّ الْمُرَقَّمُ (الْأَحْمَرُ = خَطَأٌ | اضْغَطْ لِلتَّدْقِيقِ):"
+                                    "النَّصُّ: الأَحْمَرُ = خَطَأٌ، وَالْكَهْرَمَانِيُّ = مُلَاحَظَةُ تَشْكِيلٍ بَسِيطَةٌ."
                                 } else {
                                     "اقْرَأْ بِالتَّشْكِيلِ (اضْغَطْ عَلَى أَيِّ كَلِمَةٍ لِسَمَاعِهَا):"
                                 },
@@ -440,6 +440,7 @@ fun ReadingChallengeScreen(
                                     showNumber = showWordNumbers,
                                     fontSizeSp = fontSizeSp,
                                     isCorrect = wordStatusColor,
+                                    isMinorError = eval?.isMinorError == true,
                                     isTtsActive = isTtsActive,
                                     onClick = {
                                         if (result != null) {
@@ -541,23 +542,27 @@ private fun NumberedWordChip(
     showNumber: Boolean,
     fontSizeSp: Int,
     isCorrect: Boolean?,
+    isMinorError: Boolean,
     isTtsActive: Boolean,
     onClick: () -> Unit,
 ) {
     val bgColor = when {
         isTtsActive -> AmberContainer
+        isMinorError -> AmberContainer
         isCorrect == true -> MintLight
         isCorrect == false -> SoftRedBg
         else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
     }
     val textColor = when {
         isTtsActive -> OnAmberContainer
+        isMinorError -> OnAmberContainer
         isCorrect == true -> OnMintContainer
         isCorrect == false -> CoralRed
         else -> MaterialTheme.colorScheme.onSurface
     }
     val borderColor = when {
         isCorrect == false -> CoralRed
+        isMinorError -> WarmAmber
         isCorrect == true -> EmeraldGreen.copy(alpha = 0.5f)
         token.index1Based == 60 -> WarmAmber
         token.isDualForm -> WarmAmber.copy(alpha = 0.6f)
@@ -594,7 +599,7 @@ private fun NumberedWordChip(
             Text(
                 text = token.rawWord,
                 fontFamily = AmiriFontFamily,
-                fontSize = fontSizeSp.sp,
+                fontSize = (fontSizeSp + 2).sp,
                 fontWeight = FontWeight.Bold,
                 lineHeight = (fontSizeSp + 12).sp,
                 color = textColor,
