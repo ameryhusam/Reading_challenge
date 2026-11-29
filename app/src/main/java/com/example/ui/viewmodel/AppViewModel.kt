@@ -192,15 +192,17 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch { repository.deleteCustomStory(storyId); onDeleted() }
     }
 
-    fun saveBalloonWord(word: String, category: String, difficulty: String, enabled: Boolean, id: Long? = null) {
+    fun saveBalloonWord(word: String, category: String, difficulty: String, enabled: Boolean, id: Long? = null, onSaved: () -> Unit) {
         viewModelScope.launch {
             runCatching { repository.saveBalloonWord(word, category, difficulty, enabled, id) }
+                .onSuccess { _wordBankError.value = null; onSaved() }
                 .onFailure { _wordBankError.value = it.message ?: "تعذّر حفظ الكلمة." }
         }
     }
 
     fun deleteBalloonWord(id: Long) {
         viewModelScope.launch {
+            _wordBankError.value = null
             runCatching { repository.deleteBalloonWord(id) }
                 .onFailure { _wordBankError.value = it.message ?: "تعذّر حذف الكلمة." }
         }
@@ -208,6 +210,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setBalloonWordEnabled(id: Long, enabled: Boolean) {
         viewModelScope.launch {
+            _wordBankError.value = null
             runCatching { repository.setBalloonWordEnabled(id, enabled) }
                 .onFailure { _wordBankError.value = it.message ?: "تعذّر تحديث حالة الكلمة." }
         }
