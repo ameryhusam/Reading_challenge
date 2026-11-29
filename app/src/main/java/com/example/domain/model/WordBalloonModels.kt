@@ -1,6 +1,7 @@
 package com.example.domain.model
 
 import com.example.domain.arabic.ArabicTextAnalyzer
+import com.example.domain.model.StoryDifficulty
 import kotlin.math.min
 
 enum class BalloonCategory(
@@ -11,6 +12,21 @@ enum class BalloonCategory(
     DUAL_FORM("كَلِمَاتُ الْمُثَنَّى", "تَرْكِيزٌ عَلَى (ـَانِ) وَ(ـَيْنِ) مِثْلُ كُرْسِيَّانِ وَصَدِيقَيْنِ"),
     SHADDAH_TANWEEN("الشَّدَّةُ وَالتَّنْوِينُ", "تَدْرِيبٌ عَلَى التَّضْعِيفِ وَالتَّنْوِينِ بِالْفَتْحِ وَالضَّمِّ وَالْكَسْرِ"),
     CHALLENGE_WORDS("مُفْرَدَاتُ التَّحَدِّي", "كَلِمَاتٌ شَائِعَةٌ فِي قِصَصِ تَحَدِّي الْقِرَاءَةِ"),
+}
+
+enum class BalloonDifficulty(
+    val labelAr: String,
+    val additionalBalloons: Int,
+    val spawnIntervalAdjustmentMillis: Long,
+) {
+    RELAXED("سَهْلٌ", -1, 450L),
+    BALANCED("مُتَوَازِنٌ", 0, 0L),
+    CHALLENGE("تَحَدٍّ", 1, -250L),
+}
+
+enum class BalloonFontStyle(val labelAr: String) {
+    AMIRI("أَمِيرِيّ"),
+    SYSTEM("الْخَطُّ الْوَاضِحُ"),
 }
 
 enum class BalloonSpeed(
@@ -118,12 +134,22 @@ object WordBalloonBank {
             ).map { entry(it, BalloonCategory.CHALLENGE_WORDS) }
     }
 
-    fun wordsForCategory(category: BalloonCategory): List<BalloonWordEntry> {
-        return if (category == BalloonCategory.ALL) {
+    fun wordsForCategory(
+        category: BalloonCategory,
+        level: StoryDifficulty = StoryDifficulty.ADVANCED,
+    ): List<BalloonWordEntry> {
+        val categoryWords = if (category == BalloonCategory.ALL) {
             allWords
         } else {
             allWords.filter { it.category == category }
         }
+        val levelWords = when (level) {
+            StoryDifficulty.BEGINNER -> categoryWords.filter { it.normalizedWord.length <= 6 }
+            StoryDifficulty.INTERMEDIATE -> categoryWords.filter { it.normalizedWord.length <= 8 }
+            StoryDifficulty.ADVANCED -> categoryWords
+        }
+        // A selected category should never become empty at a lower level.
+        return levelWords.ifEmpty { categoryWords }
     }
 }
 
