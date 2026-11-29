@@ -121,7 +121,7 @@ class ReadingProgressRepository(
         val existing = balloonWordDao.getById(existingId)
             ?: throw IllegalArgumentException("Word to update was not found.")
         balloonWordDao.update(existing.copy(vocalizedWord = clean, normalizedWord = normalized, category = category, difficulty = difficulty, enabled = enabled, updatedAt = now))
-        existingId
+        return existingId
     }
 
     suspend fun deleteBalloonWord(id: Long) {
