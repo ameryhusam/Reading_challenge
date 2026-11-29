@@ -142,6 +142,9 @@ class CompetitionViewModel(application: Application) : AndroidViewModel(applicat
             } else {
                 ListeningEngineMode.AUDIO_RECORD_ONLY
             }
+            if (resolvedEngineMode != savedEngineMode) {
+                repository.setEngineMode(resolvedEngineMode.name)
+            }
             _uiState.value = CompetitionUiState(
                 story = story,
                 selectedDuration = suggestedDuration,
@@ -178,6 +181,7 @@ class CompetitionViewModel(application: Application) : AndroidViewModel(applicat
                     speechStatusMessage = "خدمة التعرف التلقائي غير مثبتة على الجهاز؛ سيتم استخدام التسجيل الصوتي المحلي.",
                 )
             }
+            viewModelScope.launch { repository.setEngineMode(ListeningEngineMode.AUDIO_RECORD_ONLY.name) }
             return
         }
         _uiState.update { it.copy(engineMode = mode, speechStatusMessage = null) }
