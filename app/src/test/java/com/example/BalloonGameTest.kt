@@ -7,6 +7,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.example.data.local.AppDatabase
 import com.example.data.local.LocalPreferencesRepository
 import com.example.data.local.ReadingProgressRepository
+import com.example.data.stories.StoryLibraryRepository
 import com.example.domain.model.ActiveBalloon
 import com.example.domain.model.BalloonCategory
 import com.example.domain.model.BalloonColorStyle
@@ -67,6 +68,7 @@ class BalloonGameTest {
     @Test
     fun `balloon vocabulary excludes rocket word and beginner level limits long words`() {
         assertTrue(WordBalloonBank.allWords.none { it.vocalizedWord == "صَارُوخٌ" })
+        assertTrue(StoryLibraryRepository.allStories.none { it.vocalizedText.contains("صَارُوخ") })
         val beginner = WordBalloonBank.wordsForCategory(BalloonCategory.ALL, StoryDifficulty.BEGINNER)
         assertTrue(beginner.isNotEmpty())
         assertTrue(beginner.all { it.normalizedWord.length <= 6 })
