@@ -13,6 +13,7 @@ import com.example.data.local.StudentProfileEntity
 import com.example.data.local.WordErrorLogEntity
 import com.example.data.stories.StoryLibraryRepository
 import com.example.domain.model.ErrorCategory
+import com.example.domain.model.AssessmentAccuracyMode
 import com.example.domain.model.Story
 import com.example.domain.model.StoryDifficulty
 import com.example.domain.model.StoryFocus
@@ -107,6 +108,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     val liveColoringEnabled: StateFlow<Boolean> = repository.liveColoringEnabled
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), true)
+
+    val assessmentAccuracyMode: StateFlow<AssessmentAccuracyMode> = repository.assessmentAccuracyMode
+        .map { raw -> runCatching { AssessmentAccuracyMode.valueOf(raw) }.getOrDefault(AssessmentAccuracyMode.HIGH) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), AssessmentAccuracyMode.HIGH)
 
     val allStories: StateFlow<List<Story>> = repository.observeAllStories()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), StoryLibraryRepository.allStories)
@@ -228,5 +233,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setLiveColoringEnabled(enabled: Boolean) {
         viewModelScope.launch { repository.setLiveColoringEnabled(enabled) }
+    }
+
+    fun setAssessmentAccuracyMode(mode: AssessmentAccuracyMode) {
+        viewModelScope.launch { repository.setAssessmentAccuracyMode(mode) }
     }
 }
