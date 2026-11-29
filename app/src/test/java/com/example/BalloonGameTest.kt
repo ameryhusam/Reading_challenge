@@ -2,6 +2,15 @@ package com.example
 
 import android.app.Application
 import android.content.Context
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import com.example.audio.BalloonSpeechController
+import com.example.audio.BalloonTextToSpeechController
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import java.io.File
+import java.util.UUID
 import androidx.room.Room
 import androidx.lifecycle.ViewModelStore
 import androidx.test.core.app.ApplicationProvider
@@ -40,6 +49,9 @@ class BalloonGameTest {
 
     private lateinit var database: AppDatabase
     private lateinit var repository: ReadingProgressRepository
+    private lateinit var preferences: LocalPreferencesRepository
+    private lateinit var preferencesScope: CoroutineScope
+    private lateinit var preferencesFile: File
     private var viewModelUnderTest: BalloonViewModel? = null
 
     @Before
@@ -48,9 +60,16 @@ class BalloonGameTest {
         database = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
             .allowMainThreadQueries()
             .build()
+        preferencesScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        preferencesFile = File(context.filesDir, "reader_prefs_test_${UUID.randomUUID()}.preferences_pb")
+        val testDataStore = PreferenceDataStoreFactory.create(
+            scope = preferencesScope,
+            produceFile = { preferencesFile },
+        )
+        preferences = LocalPreferencesRepository(context, testDataStore)
         repository = ReadingProgressRepository(
             database = database,
-            prefs = LocalPreferencesRepository(context),
+            prefs = preferences,
         )
     }
 
@@ -64,6 +83,8 @@ class BalloonGameTest {
         }
         viewModelUnderTest = null
         database.close()
+        preferencesScope.cancel()
+        preferencesFile.delete()
     }
 
     @Test
@@ -201,9 +222,15 @@ class BalloonGameTest {
     }
 
     @Test
-    fun `balloon viewModel spawns multiple balloons and pops balloon when spoken`() {
+    fun `balloon viewModel spawns multiple balloons and pops balloon when spoken`() = runTest {
         val app = ApplicationProvider.getApplicationContext<Application>()
-        val viewModel = BalloonViewModel(app)
+        val viewModel = BalloonViewModel(
+            application = app,
+            preferences = preferences,
+            repository = repository,
+            speechHelper = FakeBalloonSpeechController(),
+            ttsHelper = FakeBalloonTextToSpeechController(),
+        )
         viewModelUnderTest = viewModel
 
         viewModel.selectCategory(BalloonCategory.DUAL_FORM)
@@ -259,4 +286,20 @@ class BalloonGameTest {
         assertEquals(0, storySessions.size)
         assertEquals(245, student?.totalPoints)
     }
+}
+
+
+private class FakeBalloonSpeechController : BalloonSpeechController {
+    override var onTranscriptUpdated: ((fullText: String, interimText: String) -> Unit)? = null
+    override var onErrorStatus: ((String) -> Unit)? = null
+    override fun isAvailable(): Boolean = true
+    override fun isOnDeviceSupported(): Boolean = false
+    override fun startListening(preferOffline: Boolean) = Unit
+    override fun stopListening(): String = ""
+}
+
+private class FakeBalloonTextToSpeechController : BalloonTextToSpeechController {
+    override fun speak(text: String): Boolean = true
+    override fun stop() = Unit
+    override fun shutdown() = Unit
 }
