@@ -69,9 +69,9 @@ fun ReaderSettingsScreen(
             .padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Text("إعدادات القراءة", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Text("الإعدادات", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Text(
-            "تُطبَّق هذه الخيارات على القصص وجلسات القراءة، ولا تظهر أدوات الإعداد أثناء القراءة.",
+            "اضبط القراءة واللعبة من هنا. تبقى أدوات الإعداد خارج شاشة التمرين حتى يركّز القارئ على التدريب.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
