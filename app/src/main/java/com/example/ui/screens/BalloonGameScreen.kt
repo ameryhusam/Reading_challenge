@@ -352,7 +352,7 @@ private fun BalloonSetupAndHistoryView(
                         style = MaterialTheme.typography.bodyMedium,
                     )
                     Text(
-                        "نوع الكلمات: ${uiState.selectedCategory.labelAr} • حجم الخط: ${uiState.balloonFontSizeSp}",
+                        "نوع الكلمات: ${uiState.selectedCategory.labelAr} • الخط: ${uiState.balloonFontStyle.labelAr} • الحجم: ${uiState.balloonFontSizeSp} sp",
                         style = MaterialTheme.typography.bodyMedium,
                     )
                     Text(
