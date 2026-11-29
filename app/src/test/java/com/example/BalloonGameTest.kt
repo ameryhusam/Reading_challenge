@@ -103,6 +103,11 @@ class BalloonGameTest {
 
         repository.deleteBalloonWord(id)
         assertTrue(repository.observeBalloonWordBank().first().none { it.id == id })
+
+        val defaultWord = repository.observeBalloonWordBank().first().first { it.vocalizedWord == "مُثَابَرَةٌ" }
+        repository.deleteBalloonWord(defaultWord.id)
+        repository.seedDefaultBalloonWords()
+        assertTrue(repository.observeBalloonWordBank().first().none { it.vocalizedWord == "مُثَابَرَةٌ" })
     }
 
     @Test
