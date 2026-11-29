@@ -15,7 +15,7 @@ import com.example.domain.model.StoryLength
 import com.example.domain.arabic.LocalArabicReadingAnalyzer
 import com.example.domain.arabic.ReadingEvaluationInput
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -50,7 +50,7 @@ class ReadingDatabaseAndUiTest {
     }
 
     @Test
-    fun `local student profile creation and reading session persistence works without login`() = runTest {
+    fun `local student profile creation and reading session persistence works without login`() = runBlocking {
         val studentId = repository.createAndSelectStudent("سَارَةُ", "🦋", 9)
         val story = StoryLibraryRepository.getById(1)!!
         val analyzer = LocalArabicReadingAnalyzer()
