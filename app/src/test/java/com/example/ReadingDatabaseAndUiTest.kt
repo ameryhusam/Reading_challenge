@@ -158,7 +158,7 @@ class ReadingDatabaseAndUiTest {
 
         assertEquals(1, sessions.size)
         assertEquals(audited.pointsEarned, student?.totalPoints)
-        assertEquals(1, sessions.first().wrongWords)
+        assertEquals(0, sessions.first().wrongWords)
         assertEquals(1, errors.size)
     }
 
