@@ -511,6 +511,10 @@ class BalloonViewModel(application: Application) : AndroidViewModel(application)
         }
     }
     fun speakWord(word: String) {
+        if (_uiState.value.trainingWord != null) {
+            speechHelper.stopListening()
+            _uiState.update { it.copy(isTrainingListening = false) }
+        }
         ttsHelper.speak(word)
     }
 
