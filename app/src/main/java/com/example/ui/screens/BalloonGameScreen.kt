@@ -837,9 +837,10 @@ private fun RisingBalloonNode(
         ) {
             if (balloon.isPopped) {
                 Text(
-                    text = "💥 ⭐",
+                    text = "🌸 ⭐ 🎉",
                     fontSize = 28.sp,
                     textAlign = TextAlign.Center,
+                    modifier = Modifier.testTag("balloon_pop_celebration"),
                 )
             } else {
                 val wordLen = balloon.word.normalizedWord.length
