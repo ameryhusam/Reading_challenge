@@ -118,3 +118,19 @@ data class WordPracticeEntity(
     val lastMissedAt: Long = System.currentTimeMillis(),
     val lastPracticedAt: Long = 0L,
 )
+
+
+@Entity(
+    tableName = "balloon_word_bank",
+    indices = [Index(value = ["normalizedWord"], unique = true), Index(value = ["enabled", "category", "difficulty"])],
+)
+data class BalloonWordEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val vocalizedWord: String,
+    val normalizedWord: String,
+    val category: String,
+    val difficulty: String,
+    val enabled: Boolean = true,
+    val createdAt: Long = System.currentTimeMillis(),
+    val updatedAt: Long = System.currentTimeMillis(),
+)
