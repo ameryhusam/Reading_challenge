@@ -8,6 +8,8 @@ import com.example.audio.SpeechRecognitionHelper
 import com.example.data.local.AppDatabase
 import com.example.data.local.LocalPreferencesRepository
 import com.example.data.local.ReadingProgressRepository
+import com.example.data.local.WordPracticeEntity
+import com.example.domain.arabic.ArabicTextAnalyzer
 import com.example.domain.model.ActiveBalloon
 import com.example.domain.model.BalloonCategory
 import com.example.domain.model.BalloonColorStyle
@@ -20,6 +22,10 @@ import com.example.domain.model.WordBalloonBank
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.firstOrNull
@@ -52,6 +58,11 @@ data class BalloonUiState(
     val speechStatusMessage: String? = null,
     val roundSummary: BalloonRoundSummary? = null,
     val isSummarySaved: Boolean = false,
+    val trainingWord: WordPracticeEntity? = null,
+    val trainingStreak: Int = 0,
+    val trainingMastered: Boolean = false,
+    val trainingFeedback: String? = null,
+    val isTrainingListening: Boolean = false,
 )
 
 class BalloonViewModel(application: Application) : AndroidViewModel(application) {
@@ -72,6 +83,13 @@ class BalloonViewModel(application: Application) : AndroidViewModel(application)
     )
     val uiState: StateFlow<BalloonUiState> = _uiState.asStateFlow()
 
+    val wordPracticeItems: StateFlow<List<WordPracticeEntity>> = repository.activeStudentId
+        .filterNotNull()
+        .flatMapLatest { repository.observeWordPracticeItems(it) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    private var trainingLastTranscript = ""
+
     private var gameLoopJob: Job? = null
     private var nextBalloonId = 1L
     private var processedFinalWordsCount = 0
@@ -81,7 +99,11 @@ class BalloonViewModel(application: Application) : AndroidViewModel(application)
 
     init {
         speechHelper.onTranscriptUpdated = { full, interim ->
-            processSpokenText(full, interim)
+            if (_uiState.value.trainingWord != null) {
+                processTrainingTranscript(full)
+            } else {
+                processSpokenText(full, interim)
+            }
         }
         speechHelper.onErrorStatus = { msg ->
             _uiState.update { it.copy(speechStatusMessage = msg) }
@@ -387,6 +409,55 @@ class BalloonViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    fun startWordTraining(word: WordPracticeEntity) {
+        if (_uiState.value.isPlaying) return
+        trainingLastTranscript = ""
+        _uiState.update {
+            it.copy(
+                trainingWord = word,
+                trainingStreak = word.consecutiveCorrect,
+                trainingMastered = word.mastered,
+                trainingFeedback = "اِقْرَأِ الْكَلِمَةَ ثَلَاثَ مَرَّاتٍ صَحِيحَةً لِإِتْقَانِهَا.",
+                isTrainingListening = true,
+            )
+        }
+        speechHelper.startListening(preferOffline = _uiState.value.preferOfflineSpeech)
+    }
+
+    private fun processTrainingTranscript(fullText: String) {
+        val raw = fullText.trim()
+        if (raw.isBlank() || raw == trainingLastTranscript) return
+        trainingLastTranscript = raw
+        val target = _uiState.value.trainingWord ?: return
+        val spoken = raw.split(Regex("\\\\s+")).lastOrNull().orEmpty()
+        val wasCorrect = ArabicTextAnalyzer.normalizeWord(spoken) == target.normalizedWord
+        viewModelScope.launch {
+            val studentId = repository.activeStudentId.firstOrNull() ?: repository.ensureDefaultStudent()
+            val updated = repository.recordWordTrainingAttempt(studentId, target.normalizedWord, wasCorrect)
+            val streak = updated?.consecutiveCorrect ?: 0
+            val mastered = updated?.mastered == true
+            _uiState.update {
+                it.copy(
+                    trainingStreak = streak,
+                    trainingMastered = mastered,
+                    trainingFeedback = when {
+                        mastered -> "أَحْسَنْتَ! أَتْقَنْتَ الْكَلِمَةَ. يُمْكِنُكَ الِانْتِقَالُ لِلْكَلِمَةِ التَّالِيَةِ.",
+                        wasCorrect -> "قِرَاءَةٌ صَحِيحَةٌ! بَقِيَ ${3 - streak} مِنَ الْمُحَاوَلَاتِ الصَّحِيحَةِ.",
+                        else -> "حَاوِلْ مَرَّةً أُخْرَى. اسْمَعِ الْكَلِمَةَ ثُمَّ أَعِدْ قِرَاءَتَهَا.",
+                    },
+                    isTrainingListening = !mastered,
+                )
+            }
+            if (mastered) speechHelper.stopListening()
+        }
+    }
+
+    fun stopWordTraining() {
+        speechHelper.stopListening()
+        _uiState.update {
+            it.copy(trainingWord = null, trainingStreak = 0, trainingMastered = false, trainingFeedback = null, isTrainingListening = false)
+        }
+    }
     fun speakWord(word: String) {
         ttsHelper.speak(word)
     }
