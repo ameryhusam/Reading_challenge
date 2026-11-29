@@ -21,11 +21,13 @@ import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.outlined.BubbleChart
 import androidx.compose.material.icons.outlined.EmojiEvents
 import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -70,6 +72,7 @@ const val ROUTE_LIBRARY = "library"
 const val ROUTE_COMPETITION = "competition"
 const val ROUTE_BALLOONS = "balloons"
 const val ROUTE_PROGRESS = "progress"
+const val ROUTE_WORD_TRAINING = "word-training"
 const val ROUTE_SETTINGS = "settings"
 const val ROUTE_READER = "reader/{storyId}?duration={duration}"
 
@@ -111,6 +114,13 @@ private val TOP_TABS = listOf(
         testTag = "nav_progress",
     ),
     TopTabItem(
+        route = ROUTE_WORD_TRAINING,
+        label = "تَدْرِيبٌ",
+        selectedIcon = Icons.Filled.CheckCircle,
+        unselectedIcon = Icons.Outlined.CheckCircle,
+        testTag = "nav_word_training",
+    ),
+    TopTabItem(
         route = ROUTE_SETTINGS,
         label = "الإعدادات",
         selectedIcon = Icons.Filled.Settings,
@@ -129,6 +139,7 @@ fun MainAppScreen(
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route ?: ROUTE_LIBRARY
     val balloonUiState by balloonViewModel.uiState.collectAsStateWithLifecycle()
+    val wordPracticeItems by balloonViewModel.wordPracticeItems.collectAsStateWithLifecycle()
     val isInReader = currentRoute.startsWith("reader/")
     val hideChrome = isInReader || (currentRoute == ROUTE_BALLOONS && balloonUiState.isPlaying)
 
@@ -136,14 +147,14 @@ fun MainAppScreen(
         if (currentRoute != ROUTE_BALLOONS && balloonUiState.isPlaying) {
             balloonViewModel.stopGame()
         }
+        if (currentRoute != ROUTE_WORD_TRAINING && balloonUiState.trainingWord != null) {
+            balloonViewModel.stopWordTraining()
+        }
     }
 
     val activeStudent by appViewModel.activeStudent.collectAsStateWithLifecycle()
     val allStudents by appViewModel.allStudents.collectAsStateWithLifecycle()
     val activeStudentId by appViewModel.activeStudentId.collectAsStateWithLifecycle()
-    val filteredStories by appViewModel.filteredStories.collectAsStateWithLifecycle()
-    val filterState by appViewModel.filterState.collectAsStateWithLifecycle()
-    val storyBestMap by appViewModel.storyBestMap.collectAsStateWithLifecycle()
     val sessions by appViewModel.sessions.collectAsStateWithLifecycle()
     val balloonSessions by appViewModel.balloonSessions.collectAsStateWithLifecycle()
     val errorBreakdown by appViewModel.errorBreakdown.collectAsStateWithLifecycle()
@@ -154,12 +165,21 @@ fun MainAppScreen(
     val engineMode by appViewModel.engineMode.collectAsStateWithLifecycle()
     val preferOfflineSpeech by appViewModel.preferOfflineSpeech.collectAsStateWithLifecycle()
     val liveColoringEnabled by appViewModel.liveColoringEnabled.collectAsStateWithLifecycle()
+    val assessmentAccuracyMode by appViewModel.assessmentAccuracyMode.collectAsStateWithLifecycle()
     val allStories by appViewModel.allStories.collectAsStateWithLifecycle()
+    val customStories by appViewModel.customStories.collectAsStateWithLifecycle()
     val selectedReadingLevel = runCatching { com.example.domain.model.StoryDifficulty.valueOf(activeStudent?.readingLevel ?: "BEGINNER") }
         .getOrDefault(com.example.domain.model.StoryDifficulty.BEGINNER)
 
     var showProfileDialog by remember { mutableStateOf(false) }
     var showAddStoryDialog by remember { mutableStateOf(false) }
+
+    val requiresInitialStudentName = activeStudent?.name == "بَطَلُ الْقِرَاءَةِ" ||
+        activeStudent?.name == "قَارِئٌ جَدِيدٌ"
+
+    LaunchedEffect(activeStudent?.id, activeStudent?.name) {
+        if (requiresInitialStudentName) showProfileDialog = true
+    }
 
     fun openReader(storyId: Int, durationSec: Int?) {
         val durArg = durationSec ?: -1
@@ -331,30 +351,15 @@ fun MainAppScreen(
 
                         composable(ROUTE_LIBRARY) {
                             LibraryScreen(
-                                stories = filteredStories,
-                                filterState = filterState,
-                                storyBestMap = storyBestMap,
-                                onFocusSelected = appViewModel::setFocusFilter,
-                                onDifficultySelected = appViewModel::setDifficultyFilter,
-                                onLengthSelected = appViewModel::setLengthFilter,
-                                onOpenStory = { storyId, duration -> openReader(storyId, duration) },
+                                customStories = customStories,
                                 onAddStory = { showAddStoryDialog = true },
-                                onChooseLevel = {
-                                    navController.navigate(ROUTE_LEVEL_SELECTION) { launchSingleTop = true }
-                                },
-                                onOpenCompetitionHub = {
-                                    navController.navigate(ROUTE_COMPETITION) {
-                                        popUpTo(ROUTE_LIBRARY) { saveState = true }
-                                        launchSingleTop = true
-                                        restoreState = true
-                                    }
-                                },
                             )
                         }
 
                         composable(ROUTE_COMPETITION) {
                             CompetitionHubScreen(
                                 activeStudent = activeStudent,
+                                allStories = allStories,
                                 onStartChallenge = { storyId, durationSec ->
                                     openReader(storyId, durationSec)
                                 },
@@ -365,15 +370,12 @@ fun MainAppScreen(
                             BalloonGameScreen(
                                 uiState = balloonUiState,
                                 balloonSessions = balloonSessions,
-                                onSelectCategory = balloonViewModel::selectCategory,
-                                onSelectSpeed = balloonViewModel::selectSpeed,
-                                onSelectDuration = balloonViewModel::selectDuration,
-                                onTogglePreferOffline = balloonViewModel::setPreferOfflineSpeech,
                                 onStartGame = balloonViewModel::startGame,
                                 onStopGame = balloonViewModel::stopGame,
                                 onSubmitManualWord = balloonViewModel::submitManualWord,
                                 onSpeakWord = balloonViewModel::speakWord,
                                 onDismissSummary = balloonViewModel::dismissSummary,
+                                onOpenWordTraining = { navController.navigate(ROUTE_WORD_TRAINING) },
                             )
                         }
 
@@ -386,6 +388,16 @@ fun MainAppScreen(
                             )
                         }
 
+                        composable(ROUTE_WORD_TRAINING) {
+                            WordTrainingScreen(
+                                items = wordPracticeItems,
+                                uiState = balloonUiState,
+                                onStartWord = balloonViewModel::startWordTraining,
+                                onStopTraining = balloonViewModel::stopWordTraining,
+                                onSpeakWord = balloonViewModel::speakWord,
+                            )
+                        }
+
                         composable(ROUTE_SETTINGS) {
                             ReaderSettingsScreen(
                                 showWordNumbers = showWordNumbers,
@@ -394,12 +406,22 @@ fun MainAppScreen(
                                 engineMode = engineMode,
                                 preferOfflineSpeech = preferOfflineSpeech,
                                 liveColoringEnabled = liveColoringEnabled,
+                                balloonUiState = balloonUiState,
+                                assessmentAccuracyMode = assessmentAccuracyMode,
                                 onToggleWordNumbers = appViewModel::setShowWordNumbers,
                                 onAdjustFontSize = appViewModel::adjustFontSize,
                                 onSelectDuration = appViewModel::setDefaultDurationSeconds,
                                 onSelectEngineMode = appViewModel::setEngineMode,
                                 onTogglePreferOffline = appViewModel::setPreferOfflineSpeech,
                                 onToggleLiveColoring = appViewModel::setLiveColoringEnabled,
+                                onSelectBalloonCategory = balloonViewModel::selectCategory,
+                                onSelectBalloonSpeed = balloonViewModel::selectSpeed,
+                                onSelectBalloonDuration = balloonViewModel::selectDuration,
+                                onSelectBalloonDifficulty = balloonViewModel::selectDifficulty,
+                                onSelectBalloonLevel = balloonViewModel::selectLevel,
+                                onSelectBalloonFontStyle = balloonViewModel::selectBalloonFontStyle,
+                                onAdjustBalloonFontSize = balloonViewModel::adjustBalloonFontSize,
+                                onSelectAssessmentAccuracyMode = appViewModel::setAssessmentAccuracyMode,
                             )
                         }
 
@@ -441,6 +463,7 @@ fun MainAppScreen(
                                     competitionViewModel.loadStory(nextId, compState.selectedDuration.seconds)
                                 },
                                 onBack = { navController.popBackStack() },
+                                onOpenWordTraining = { navController.navigate(ROUTE_WORD_TRAINING) },
                             )
                         }
                     }
@@ -465,8 +488,18 @@ fun MainAppScreen(
             students = allStudents,
             activeStudentId = activeStudentId,
             onSelectStudent = appViewModel::selectStudent,
-            onCreateStudent = appViewModel::createStudent,
-            onDismiss = { showProfileDialog = false },
+            onCreateStudent = { name, avatar, age ->
+                val currentId = activeStudentId
+                if (requiresInitialStudentName && currentId != null) {
+                    appViewModel.updateStudentProfile(currentId, name, avatar, age)
+                    showProfileDialog = false
+                } else {
+                    appViewModel.createStudent(name, avatar, age)
+                }
+            },
+            onDismiss = { if (!requiresInitialStudentName) showProfileDialog = false },
+            initialCreateMode = requiresInitialStudentName,
+            requireName = requiresInitialStudentName,
         )
     }
 }

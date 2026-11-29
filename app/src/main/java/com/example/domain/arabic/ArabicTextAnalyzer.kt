@@ -1,6 +1,7 @@
 package com.example.domain.arabic
 
 import com.example.domain.model.BadgesCatalog
+import com.example.domain.model.AssessmentAccuracyMode
 import com.example.domain.model.ErrorCategory
 import com.example.domain.model.ReadingAssessmentResult
 import com.example.domain.model.RewardBadge
@@ -236,6 +237,7 @@ data class ReadingEvaluationInput(
     val alreadyUnlockedBadgeIds: Set<String>,
     val recordingFilePath: String? = null,
     val manualErrorOverrides: Map<Int, ErrorCategory?> = emptyMap(),
+    val assessmentAccuracyMode: AssessmentAccuracyMode = AssessmentAccuracyMode.HIGH,
 )
 
 interface ReadingAnalyzer {
@@ -294,6 +296,7 @@ class LocalArabicReadingAnalyzer : ReadingAnalyzer {
                     // spoken token itself contains diacritics and its base letters still match.
                     foundIdx = j
                     if (
+                        input.assessmentAccuracyMode == AssessmentAccuracyMode.HIGH &&
                         spokenHasDiacritics &&
                         ArabicTextAnalyzer.containsAnyDiacritics(spokenClean) &&
                         ArabicTextAnalyzer.stripPunctuationOnly(token.rawWord) != spokenClean
@@ -355,7 +358,9 @@ class LocalArabicReadingAnalyzer : ReadingAnalyzer {
                 isMinorError = baseCorrect && idx in diacriticMismatchTokenIndices
                 finalCorrect = baseCorrect
                 category = when {
-                    isMinorError -> ErrorCategory.MINOR_TASHKEEL
+                    isMinorError && token.hasShaddah -> ErrorCategory.SHADDAH
+                    isMinorError && token.hasTanween -> ErrorCategory.TANWEEN
+                    isMinorError -> ErrorCategory.HARAKAT
                     baseCorrect -> null
                     else -> ArabicTextAnalyzer.suggestErrorCategory(token, spokenNormGuess)
                 }

@@ -97,6 +97,7 @@ fun ReadingChallengeScreen(
     onToggleRecordingPlayback: () -> Unit,
     onNextStory: () -> Unit,
     onBack: () -> Unit,
+    onOpenWordTraining: () -> Unit,
 ) {
     BackHandler(onBack = onBack)
 
@@ -482,6 +483,7 @@ fun ReadingChallengeScreen(
                         onSelectAuditCategory = onSelectAuditCategory,
                         onSaveAuditedResult = onSaveAuditedResult,
                         onSpeakWrongWord = onSpeakWord,
+                        onOpenWordTraining = onOpenWordTraining,
                     )
                 }
             }
@@ -612,4 +614,23 @@ private fun formatSeconds(totalSeconds: Int): String {
     val mins = totalSeconds / 60
     val secs = totalSeconds % 60
     return String.format(Locale.US, "%02d:%02d", mins, secs)
+}
+
+@Composable
+private fun TagPill(
+    text: String,
+    containerColor: Color,
+    contentColor: Color,
+) {
+    Surface(
+        shape = RoundedCornerShape(50),
+        color = containerColor,
+        contentColor = contentColor,
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelSmall,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+        )
+    }
 }

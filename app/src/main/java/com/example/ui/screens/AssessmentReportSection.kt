@@ -70,6 +70,7 @@ fun AssessmentReportSection(
     onSelectAuditCategory: (ErrorCategory) -> Unit,
     onSaveAuditedResult: () -> Unit,
     onSpeakWrongWord: (word: String, index: Int) -> Unit,
+    onOpenWordTraining: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val wrongEvaluations = result.wordEvaluations.filter { !it.isCorrect }
@@ -470,6 +471,14 @@ fun AssessmentReportSection(
                                 )
                             }
                         }
+                    }
+
+                    Button(
+                        onClick = onOpenWordTraining,
+                        modifier = Modifier.fillMaxWidth().testTag("assessment_open_word_training"),
+                        colors = ButtonDefaults.buttonColors(containerColor = BrightBlue),
+                    ) {
+                        Text("اِنْتَقِلْ إِلَى تَدْرِيبِ الْكَلِمَاتِ الَّتِي أَخْطَأْتَ فِيهَا")
                     }
                     }
                 }

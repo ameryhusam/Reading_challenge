@@ -15,8 +15,9 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         UnlockedBadgeEntity::class,
         BalloonSessionEntity::class,
         CustomStoryEntity::class,
+        WordPracticeEntity::class,
     ],
-    version = 4,
+    version = 5,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -26,6 +27,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun badgeDao(): BadgeDao
     abstract fun balloonSessionDao(): BalloonSessionDao
     abstract fun customStoryDao(): CustomStoryDao
+    abstract fun wordPracticeDao(): WordPracticeDao
 
     companion object {
         val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -79,6 +81,29 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS word_practice_items (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        studentId INTEGER NOT NULL,
+                        normalizedWord TEXT NOT NULL,
+                        vocalizedWord TEXT NOT NULL,
+                        missCount INTEGER NOT NULL,
+                        consecutiveCorrect INTEGER NOT NULL,
+                        mastered INTEGER NOT NULL,
+                        firstSeenAt INTEGER NOT NULL,
+                        lastMissedAt INTEGER NOT NULL,
+                        lastPracticedAt INTEGER NOT NULL
+                    )
+                    """.trimIndent(),
+                )
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_word_practice_items_studentId_normalizedWord ON word_practice_items(studentId, normalizedWord)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_word_practice_items_studentId_mastered_missCount ON word_practice_items(studentId, mastered, missCount)")
+            }
+        }
+
         @Volatile
         private var INSTANCE: AppDatabase? = null
 
@@ -89,7 +114,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "tahaddi_alqiraah_db",
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                     .build()
                     .also { INSTANCE = it }
             }

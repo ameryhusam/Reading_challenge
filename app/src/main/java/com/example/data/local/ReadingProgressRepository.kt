@@ -3,6 +3,7 @@ package com.example.data.local
 import androidx.room.withTransaction
 import com.example.domain.model.BalloonRoundSummary
 import com.example.domain.model.ErrorCategory
+import com.example.domain.model.AssessmentAccuracyMode
 import com.example.domain.model.ReadingAssessmentResult
 import com.example.domain.model.Story
 import com.example.domain.model.StoryDifficulty
@@ -31,6 +32,7 @@ class ReadingProgressRepository(
     private val badgeDao = database.badgeDao()
     private val balloonSessionDao = database.balloonSessionDao()
     private val customStoryDao = database.customStoryDao()
+    private val wordPracticeDao = database.wordPracticeDao()
 
     val allStudents: Flow<List<StudentProfileEntity>> = studentDao.observeAllStudents()
 
@@ -38,6 +40,11 @@ class ReadingProgressRepository(
         customStoryDao.observeAllCustomStories().map { customStories ->
             com.example.data.stories.StoryLibraryRepository.allStories +
                 customStories.map { it.toDomainStory() }
+        }
+
+    fun observeCustomStories(): Flow<List<Story>> =
+        customStoryDao.observeAllCustomStories().map { customStories ->
+            customStories.map { it.toDomainStory() }
         }
 
     suspend fun getStoryById(storyId: Int): Story? {
@@ -94,6 +101,7 @@ class ReadingProgressRepository(
     val engineMode: Flow<String> = prefs.engineMode
     val preferOfflineSpeech: Flow<Boolean> = prefs.preferOfflineSpeech
     val liveColoringEnabled: Flow<Boolean> = prefs.liveColoringEnabled
+    val assessmentAccuracyMode: Flow<String> = prefs.assessmentAccuracyMode
 
     fun observeStudent(studentId: Long): Flow<StudentProfileEntity?> =
         studentDao.observeStudentById(studentId)
@@ -144,6 +152,20 @@ class ReadingProgressRepository(
         return defaultId
     }
 
+    suspend fun updateStudentProfile(studentId: Long, name: String, avatarEmoji: String, age: Int) {
+        val student = studentDao.getStudentById(studentId)
+            ?: throw IllegalStateException("Student profile not found: $studentId")
+        val trimmed = name.trim()
+        require(trimmed.isNotEmpty()) { "Student name cannot be empty." }
+        studentDao.updateStudent(
+            student.copy(
+                name = trimmed,
+                avatarEmoji = avatarEmoji,
+                age = age.coerceIn(7, 12),
+            ),
+        )
+    }
+
     suspend fun createAndSelectStudent(name: String, avatarEmoji: String, age: Int): Long {
         val trimmed = name.trim().ifEmpty { "قَارِئٌ جَدِيدٌ" }
         val newId = studentDao.insertStudent(
@@ -168,6 +190,7 @@ class ReadingProgressRepository(
     suspend fun setEngineMode(mode: String) = prefs.setEngineMode(mode)
     suspend fun setPreferOfflineSpeech(preferOffline: Boolean) = prefs.setPreferOfflineSpeech(preferOffline)
     suspend fun setLiveColoringEnabled(enabled: Boolean) = prefs.setLiveColoringEnabled(enabled)
+    suspend fun setAssessmentAccuracyMode(mode: AssessmentAccuracyMode) = prefs.setAssessmentAccuracyMode(mode.name)
 
     suspend fun getPreviousBestForStory(studentId: Long, storyId: Int): Pair<Int, Int> {
         val sessions = sessionDao.getSessionsForStory(studentId, storyId)
@@ -233,6 +256,11 @@ class ReadingProgressRepository(
                 wordErrorDao.insertAll(errorEntities)
             }
 
+            recordWordsForPractice(
+                studentId,
+                result.wordEvaluations.filter { !it.isCorrect }.map { it.token.rawWord },
+            )
+
             if (result.unlockedBadges.isNotEmpty()) {
                 badgeDao.insertBadges(
                     result.unlockedBadges.map { badge ->
@@ -297,6 +325,12 @@ class ReadingProgressRepository(
                 wordErrorDao.insertAll(updatedErrors)
             }
 
+            recordWordsForPractice(
+                studentId,
+                result.wordEvaluations.filter { !it.isCorrect }.map { it.token.rawWord },
+                incrementExistingMisses = false,
+            )
+
             if (result.unlockedBadges.isNotEmpty()) {
                 badgeDao.insertBadges(
                     result.unlockedBadges.map { badge ->
@@ -317,6 +351,57 @@ class ReadingProgressRepository(
             )
             sessionId
         }
+    }
+
+    fun observeWordPracticeItems(studentId: Long): Flow<List<WordPracticeEntity>> =
+        wordPracticeDao.observeForStudent(studentId)
+
+    suspend fun getWordPracticeItems(studentId: Long): List<WordPracticeEntity> =
+        wordPracticeDao.getForStudent(studentId)
+
+    private suspend fun recordWordsForPractice(studentId: Long, words: List<String>, incrementExistingMisses: Boolean = true) {
+        words.groupBy { ArabicTextAnalyzer.normalizeWord(it) }
+            .filterKeys { it.isNotBlank() }
+            .forEach { (normalized, occurrences) ->
+                val rawWord = occurrences.last()
+                val existing = wordPracticeDao.find(studentId, normalized)
+                if (existing == null) {
+                    wordPracticeDao.insert(
+                        WordPracticeEntity(
+                            studentId = studentId,
+                            normalizedWord = normalized,
+                            vocalizedWord = rawWord,
+                            missCount = occurrences.size,
+                        ),
+                    )
+                } else if (incrementExistingMisses) {
+                    wordPracticeDao.update(
+                        existing.copy(
+                            vocalizedWord = rawWord,
+                            missCount = existing.missCount + occurrences.size,
+                            consecutiveCorrect = 0,
+                            mastered = false,
+                            lastMissedAt = System.currentTimeMillis(),
+                        ),
+                    )
+                }
+            }
+    }
+
+    suspend fun recordWordTrainingAttempt(
+        studentId: Long,
+        normalizedWord: String,
+        wasCorrect: Boolean,
+    ): WordPracticeEntity? = database.withTransaction {
+        val item = wordPracticeDao.find(studentId, normalizedWord) ?: return@withTransaction null
+        val nextStreak = if (wasCorrect) item.consecutiveCorrect + 1 else 0
+        val updated = item.copy(
+            consecutiveCorrect = nextStreak,
+            mastered = item.mastered || nextStreak >= 3,
+            lastPracticedAt = System.currentTimeMillis(),
+        )
+        wordPracticeDao.update(updated)
+        updated
     }
 
     fun observeBalloonSessions(studentId: Long): Flow<List<BalloonSessionEntity>> =
@@ -344,6 +429,9 @@ class ReadingProgressRepository(
                     sessionDateIso = dateIso,
                 ),
             )
+
+            // Every missed balloon becomes a persistent, student-specific practice priority.
+            recordWordsForPractice(studentId, summary.missedWords)
 
             studentDao.updateStudent(
                 student.copy(

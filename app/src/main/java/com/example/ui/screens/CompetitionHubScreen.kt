@@ -40,7 +40,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.local.StudentProfileEntity
-import com.example.data.stories.StoryLibraryRepository
 import com.example.domain.model.CompetitionDuration
 import com.example.domain.model.Story
 import com.example.domain.model.StoryFocus
@@ -60,11 +59,11 @@ import com.example.ui.theme.WarmAmber
 @Composable
 fun CompetitionHubScreen(
     activeStudent: StudentProfileEntity?,
+    allStories: List<Story>,
     onStartChallenge: (storyId: Int, durationSeconds: Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var selectedDuration by remember { mutableStateOf(CompetitionDuration.ONE_MINUTE) }
-    val allStories = StoryLibraryRepository.allStories
     val dualStories = remember { allStories.filter { it.focus == StoryFocus.DUAL_FORM } }
     val shaddahStories = remember { allStories.filter { it.focus == StoryFocus.SHADDAH_TANWEEN } }
     val longStories = remember { allStories.filter { it.length == StoryLength.LONG } }
@@ -344,5 +343,24 @@ private fun CompetitionTrackCard(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun TagPill(
+    text: String,
+    containerColor: Color,
+    contentColor: Color,
+) {
+    Surface(
+        shape = RoundedCornerShape(50),
+        color = containerColor,
+        contentColor = contentColor,
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelSmall,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+        )
     }
 }

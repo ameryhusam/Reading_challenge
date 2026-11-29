@@ -1,5 +1,10 @@
 package com.example.domain.model
 
+enum class AssessmentAccuracyMode(val labelAr: String) {
+    HIGH("دِقَّةٌ عَالِيَةٌ"),
+    BASE_WORDS_ONLY("تَقْيِيمُ الْكَلِمَةِ دُونَ الْحَرَكَاتِ"),
+}
+
 enum class ErrorCategory(
     val labelAr: String,
     val guidanceAr: String,
@@ -123,7 +128,7 @@ object StudentRankHelper {
         points >= 2000 -> "بَطَلُ تَحَدِّي الْقِرَاءَةِ" to "👑"
         points >= 1200 -> "فَارِسُ الْفَصَاحَةِ" to "🏆"
         points >= 700 -> "نَجْمُ التَّشْكِيلِ" to "🌟"
-        points >= 300 -> "قَارِئٌ مُجْتَهِدٌ" to "🚀"
+        points >= 300 -> "قَارِئٌ مُجْتَهِدٌ" to "🌟"
         else -> "قَارِئٌ نَاشِئٌ" to "🌱"
     }
 }

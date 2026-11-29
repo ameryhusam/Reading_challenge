@@ -7,10 +7,15 @@ import com.example.data.local.AppDatabase
 import com.example.data.local.LocalPreferencesRepository
 import com.example.data.local.ReadingProgressRepository
 import com.example.data.stories.StoryLibraryRepository
+import com.example.domain.arabic.ArabicTextAnalyzer
+import com.example.domain.model.Story
+import com.example.domain.model.StoryDifficulty
+import com.example.domain.model.StoryFocus
+import com.example.domain.model.StoryLength
 import com.example.domain.arabic.LocalArabicReadingAnalyzer
 import com.example.domain.arabic.ReadingEvaluationInput
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -45,7 +50,7 @@ class ReadingDatabaseAndUiTest {
     }
 
     @Test
-    fun `local student profile creation and reading session persistence works without login`() = runTest {
+    fun `local student profile creation and reading session persistence works without login`() = runBlocking {
         val studentId = repository.createAndSelectStudent("سَارَةُ", "🦋", 9)
         val story = StoryLibraryRepository.getById(1)!!
         val analyzer = LocalArabicReadingAnalyzer()
@@ -78,6 +83,41 @@ class ReadingDatabaseAndUiTest {
     }
 
     @Test
+    fun `first launch profile can be named without resetting saved progress`() = runBlocking {
+        val studentId = repository.createAndSelectStudent("بَطَلُ الْقِرَاءَةِ", "🦁", 9)
+        val story = StoryLibraryRepository.getById(1)!!
+        val assessment = LocalArabicReadingAnalyzer().evaluate(
+            ReadingEvaluationInput(
+                story = story, spokenTranscript = story.vocalizedText, elapsedSeconds = 60,
+                durationModeSeconds = 60, previousBestWpm = 0, previousBestAccuracy = 0,
+                completedSessionsCount = 0, alreadyUnlockedBadgeIds = emptySet(),
+            ),
+        )
+        repository.saveAssessmentResult(studentId, assessment)
+        repository.updateStudentProfile(studentId, "مَرْيَمُ", "🦋", 10)
+        val student = repository.observeStudent(studentId).first()
+        assertEquals("مَرْيَمُ", student?.name)
+        assertEquals(assessment.pointsEarned, student?.totalPoints)
+        assertEquals(1, repository.observeSessions(studentId).first().size)
+    }
+
+    @Test
+    fun `reading assessment defaults to high accuracy`() {
+        val story = StoryLibraryRepository.getById(1)!!
+        val input = ReadingEvaluationInput(
+            story = story,
+            spokenTranscript = story.vocalizedText,
+            elapsedSeconds = 10,
+            durationModeSeconds = 0,
+            previousBestWpm = 0,
+            previousBestAccuracy = 0,
+            completedSessionsCount = 0,
+            alreadyUnlockedBadgeIds = emptySet(),
+        )
+        assertEquals(com.example.domain.model.AssessmentAccuracyMode.HIGH, input.assessmentAccuracyMode)
+    }
+
+    @Test
     fun `story library has over 30 vocalized stories and level 2 and 3 have over 60 words`() {
         val stories = StoryLibraryRepository.allStories
         assertTrue("Expected > 30 stories, got ${stories.size}", stories.size > 30)
@@ -92,7 +132,7 @@ class ReadingDatabaseAndUiTest {
 
 
     @Test
-    fun `custom stories are stored and can be loaded by their stable negative story id`() = runTest {
+    fun `custom stories are stored and can be loaded by their stable negative story id`() = runBlocking {
         val studentId = repository.createAndSelectStudent("مَرْيَمُ", "🦋", 9)
         repository.setStudentReadingLevel(studentId, com.example.domain.model.StoryDifficulty.INTERMEDIATE)
 
@@ -118,7 +158,7 @@ class ReadingDatabaseAndUiTest {
     }
 
     @Test
-    fun `updating audited assessment updates existing session without duplicating points`() = runTest {
+    fun `updating audited assessment updates existing session without duplicating points`() = runBlocking {
         val studentId = repository.createAndSelectStudent("زِيَادٌ", "🦁", 8)
         val story = StoryLibraryRepository.getById(1)!!
         val analyzer = LocalArabicReadingAnalyzer()
@@ -163,7 +203,66 @@ class ReadingDatabaseAndUiTest {
     }
 
     @Test
-    fun `room migrations 1 to 2 to 4 upgrade schema cleanly`() {
+    fun `misread story words are added to the same prioritized training queue`() = runBlocking {
+        val studentId = repository.createAndSelectStudent("آدَمُ", "🐼", 9)
+        val text = "كَتَبَ الْوَلَدُ"
+        val story = Story(
+            id = 900,
+            title = "اختبار القراءة",
+            emoji = "📖",
+            difficulty = StoryDifficulty.BEGINNER,
+            length = StoryLength.SHORT,
+            focus = StoryFocus.GENERAL_FLUENCY,
+            moral = "",
+            vocalizedText = text,
+            tokens = ArabicTextAnalyzer.tokenizeVocalizedStory(text),
+        )
+        val result = LocalArabicReadingAnalyzer().evaluate(
+            ReadingEvaluationInput(
+                story = story,
+                spokenTranscript = "شَرِبَ الْوَلَدُ",
+                elapsedSeconds = 10,
+                durationModeSeconds = 0,
+                previousBestWpm = 0,
+                previousBestAccuracy = 0,
+                completedSessionsCount = 0,
+                alreadyUnlockedBadgeIds = emptySet(),
+            ),
+        )
+        repository.saveAssessmentResult(studentId, result)
+        val queue = repository.getWordPracticeItems(studentId)
+        assertEquals(1, queue.size)
+        assertEquals("كتب", queue.single().normalizedWord)
+    }
+
+    @Test
+    fun `missed balloon words become prioritized items and require three correct readings`() = runBlocking {
+        val studentId = repository.createAndSelectStudent("لَيْلَى", "🦋", 9)
+        val summary = com.example.domain.model.BalloonRoundSummary(
+            category = com.example.domain.model.BalloonCategory.ALL,
+            speed = com.example.domain.model.BalloonSpeed.MEDIUM,
+            durationSeconds = 60, elapsedSeconds = 60, poppedWordsCount = 4,
+            missedWordsCount = 3, wordsPerMinute = 4, accuracyPercent = 57,
+            pointsEarned = 20, poppedWords = emptyList(),
+            missedWords = listOf("صَبَاحًا", "صَبَاحًا", "مُعَلِّمٌ"),
+        )
+        repository.saveBalloonSession(studentId, summary)
+        var queue = repository.observeWordPracticeItems(studentId).first()
+        assertEquals(2, queue.size)
+        val target = queue.first { it.normalizedWord == "صباحا" }
+        assertEquals(2, target.missCount)
+        assertTrue(!target.mastered)
+
+        repository.recordWordTrainingAttempt(studentId, target.normalizedWord, true)
+        repository.recordWordTrainingAttempt(studentId, target.normalizedWord, true)
+        val mastered = repository.recordWordTrainingAttempt(studentId, target.normalizedWord, true)
+        assertTrue(mastered?.mastered == true)
+        queue = repository.observeWordPracticeItems(studentId).first()
+        assertTrue(queue.first { it.normalizedWord == target.normalizedWord }.mastered)
+    }
+
+    @Test
+    fun `room migrations 1 to 2 to 5 upgrade schema cleanly`() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val dbName = "migration_test_${System.currentTimeMillis()}.db"
         val factory = androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory()
@@ -224,6 +323,7 @@ class ReadingDatabaseAndUiTest {
         AppDatabase.MIGRATION_1_2.migrate(db)
         AppDatabase.MIGRATION_2_3.migrate(db)
         AppDatabase.MIGRATION_3_4.migrate(db)
+        AppDatabase.MIGRATION_4_5.migrate(db)
 
         db.query("SELECT storyLevel, readingDateIso FROM reading_sessions").use { cursor ->
             assertEquals(2, cursor.columnCount)
@@ -232,6 +332,9 @@ class ReadingDatabaseAndUiTest {
             assertTrue(cursor.moveToFirst())
         }
         db.query("SELECT name FROM sqlite_master WHERE type='table' AND name='custom_stories'").use { cursor ->
+            assertTrue(cursor.moveToFirst())
+        }
+        db.query("SELECT name FROM sqlite_master WHERE type='table' AND name='word_practice_items'").use { cursor ->
             assertTrue(cursor.moveToFirst())
         }
         db.query("SELECT readingLevel FROM student_profiles").use { cursor ->

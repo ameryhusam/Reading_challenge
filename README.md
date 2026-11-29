@@ -35,3 +35,14 @@ Reading preferences are centralized in the **Settings** tab rather than repeated
 The reading report separates **word-reading errors** (different or skipped base letters/words) from **minor tashkeel notes** (the base word was read correctly, but supplied vocalization differs). Minor tashkeel notes do not reduce lexical reading accuracy or correct-word WPM, but remain visible in the report and are persisted for progress review.
 
 Android speech recognition commonly returns Arabic text without short-vowel marks. In that case the app does not claim to have verified fatHa, damma, kasra, shadda, or tanween from audio alone; tashkeel notes require a vocalized transcript or a manual review. Live word matching is debounced and computed off the UI thread, and the speech recognizer is reused between result chunks to reduce interruptions.
+
+## Child-safe vocabulary, balloon settings, and word mastery
+
+- The child-facing vocabulary is curated for age-appropriate reading; the rocket term was removed from the story and balloon word bank.
+- Balloon words use a bold, high-contrast panel and larger adjustable type. Balloon font family and size are stored locally.
+- Balloon level, challenge density, rise speed, duration, word category, and typography are configured from the central **Settings** tab. The game setup screen only summarizes the selected configuration and starts the round.
+- Words missed in story-reading assessments and balloon rounds are saved per student in Room and ranked by how often they were missed. The **Word Training** destination presents the highest-priority word first.
+- A word requires three consecutive correct spoken readings before it is marked mastered and the learner can advance. Speech recognition must be available and microphone permission granted for this voice-based practice.
+- The first-launch profile prompt asks for the young reader's name. It updates the existing placeholder profile rather than replacing it, preserving the profile's existing progress and history.
+- Tashkeel assessment has two modes: **High accuracy** (default) distinguishes harakah, shaddah, and tanween notes when the transcript contains vocalization or when manually reviewed; **Base-word only** ignores short-vowel differences when the base word is read correctly. Automatic speech recognition often omits short vowels, so it cannot independently verify them in an unvocalized transcript.
+- The app navigation separates the Story Library, Competition, Balloon Game, Word Training, Achievements, and Settings. The Library remains focused on story browsing and adding stories.

@@ -75,6 +75,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -85,6 +86,7 @@ import com.example.domain.model.ActiveBalloon
 import com.example.domain.model.BalloonCategory
 import com.example.domain.model.BalloonColorStyle
 import com.example.domain.model.BalloonDuration
+import com.example.domain.model.BalloonFontStyle
 import com.example.domain.model.BalloonRoundSummary
 import com.example.domain.model.BalloonSpeed
 import com.example.ui.theme.AmberContainer
@@ -113,15 +115,12 @@ import kotlin.math.sin
 fun BalloonGameScreen(
     uiState: BalloonUiState,
     balloonSessions: List<BalloonSessionEntity>,
-    onSelectCategory: (BalloonCategory) -> Unit,
-    onSelectSpeed: (BalloonSpeed) -> Unit,
-    onSelectDuration: (BalloonDuration) -> Unit,
-    onTogglePreferOffline: (Boolean) -> Unit,
     onStartGame: (enableSpeech: Boolean) -> Unit,
     onStopGame: () -> Unit,
     onSubmitManualWord: (String) -> Unit,
     onSpeakWord: (String) -> Unit,
     onDismissSummary: () -> Unit,
+    onOpenWordTraining: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     BackHandler(enabled = uiState.isPlaying) {
@@ -174,6 +173,7 @@ fun BalloonGameScreen(
                 onSpeakWord = onSpeakWord,
                 onPlayAgain = { requestMicAndStart() },
                 onBackToSetup = onDismissSummary,
+                onOpenWordTraining = onOpenWordTraining,
                 modifier = modifier,
             )
         }
@@ -183,10 +183,6 @@ fun BalloonGameScreen(
                 uiState = uiState,
                 balloonSessions = balloonSessions,
                 permissionDeniedNotice = permissionDeniedNotice,
-                onSelectCategory = onSelectCategory,
-                onSelectSpeed = onSelectSpeed,
-                onSelectDuration = onSelectDuration,
-                onTogglePreferOffline = onTogglePreferOffline,
                 onStartWithMic = { requestMicAndStart() },
                 onStartPracticeMode = { onStartGame(false) },
                 modifier = modifier,
@@ -242,10 +238,6 @@ private fun BalloonSetupAndHistoryView(
     uiState: BalloonUiState,
     balloonSessions: List<BalloonSessionEntity>,
     permissionDeniedNotice: Boolean,
-    onSelectCategory: (BalloonCategory) -> Unit,
-    onSelectSpeed: (BalloonSpeed) -> Unit,
-    onSelectDuration: (BalloonDuration) -> Unit,
-    onTogglePreferOffline: (Boolean) -> Unit,
     onStartWithMic: () -> Unit,
     onStartPracticeMode: () -> Unit,
     modifier: Modifier = Modifier,
@@ -339,113 +331,35 @@ private fun BalloonSetupAndHistoryView(
             }
         }
 
-        // Settings Card
+        // Game configuration is managed centrally from the Settings tab.
         item {
             Card(
                 shape = RoundedCornerShape(22.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(
                     modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
+                    Text("إِعْدَادَاتُ جَوْلَتِكَ", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Text(
-                        text = "١. اخْتَرْ نَوْعَ الْكَلِمَاتِ:",
-                        style = MaterialTheme.typography.titleMedium,
+                        "المستوى: ${uiState.selectedLevel.labelAr} • الصعوبة: ${uiState.selectedDifficulty.labelAr}",
+                        style = MaterialTheme.typography.bodyMedium,
                     )
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        BalloonCategory.entries.forEach { category ->
-                            FilterChip(
-                                selected = uiState.selectedCategory == category,
-                                onClick = { onSelectCategory(category) },
-                                label = { Text(category.labelAr) },
-                                modifier = Modifier.testTag("balloon_cat_${category.name}"),
-                            )
-                        }
-                    }
                     Text(
-                        text = uiState.selectedCategory.descriptionAr,
+                        "السرعة: ${uiState.selectedSpeed.labelAr} • المدة: ${uiState.selectedDuration.labelAr}",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Text(
+                        "نوع الكلمات: ${uiState.selectedCategory.labelAr} • الخط: ${uiState.balloonFontStyle.labelAr} • الحجم: ${uiState.balloonFontSizeSp} sp",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Text(
+                        "يمكنك تغيير المستوى والصعوبة والسرعة ونوع الكلمات والخط من تبويب الإعدادات.",
                         style = MaterialTheme.typography.labelMedium,
-                        color = BrightBlue,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-
-                    Text(
-                        text = "٢. سُرْعَةُ صُعُودِ الْبَالُونَاتِ:",
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        BalloonSpeed.entries.forEach { speed ->
-                            FilterChip(
-                                selected = uiState.selectedSpeed == speed,
-                                onClick = { onSelectSpeed(speed) },
-                                label = { Text("${speed.emoji} ${speed.labelAr}") },
-                                modifier = Modifier.testTag("balloon_speed_${speed.name}"),
-                            )
-                        }
-                    }
-
-                    Text(
-                        text = "٣. مُدَّةُ الْمُؤَقِّتِ:",
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        BalloonDuration.entries.forEach { duration ->
-                            FilterChip(
-                                selected = uiState.selectedDuration == duration,
-                                onClick = { onSelectDuration(duration) },
-                                label = { Text(duration.labelAr) },
-                                modifier = Modifier.testTag("balloon_dur_${duration.seconds}"),
-                            )
-                        }
-                    }
-
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = SkyTint.copy(alpha = 0.65f),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 12.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "تَفْضِيلُ التَّعَرُّفِ الصَّوْتِيِّ بِلَا إِنْتَرْنِت",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = RoyalBlue,
-                                )
-                                Text(
-                                    text = if (uiState.isOnDeviceSpeechSupported) {
-                                        "مُحَرِّكُ الْجِهَازِ الْمَحَلِّيُّ مُتَاحٌ لِلسُّرْعَةِ"
-                                    } else {
-                                        "سَيَعْمَلُ التَّعَرُّفُ التِّلْقَائِيُّ عَبْرَ النِّظَامِ"
-                                    },
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                            Switch(
-                                checked = uiState.preferOfflineSpeech,
-                                onCheckedChange = onTogglePreferOffline,
-                                modifier = Modifier.testTag("balloon_offline_switch"),
-                            )
-                        }
-                    }
-
                     if (permissionDeniedNotice) {
                         Surface(
                             shape = RoundedCornerShape(14.dp),
@@ -467,22 +381,15 @@ private fun BalloonSetupAndHistoryView(
                             }
                         }
                     }
-
                     Button(
                         onClick = onStartWithMic,
                         colors = ButtonDefaults.buttonColors(containerColor = EmeraldGreen),
                         shape = RoundedCornerShape(16.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(54.dp)
-                            .testTag("start_balloon_game_button"),
+                        modifier = Modifier.fillMaxWidth().height(54.dp).testTag("start_balloon_game_button"),
                     ) {
                         Icon(Icons.Filled.PlayArrow, contentDescription = null)
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "ابْدَأْ تَدْرِيبَ الْبَالُونَاتِ",
-                            style = MaterialTheme.typography.titleMedium,
-                        )
+                        Text("ابْدَأْ تَدْرِيبَ الْبَالُونَاتِ", style = MaterialTheme.typography.titleMedium)
                     }
                 }
             }
@@ -688,8 +595,8 @@ private fun ActiveBalloonArena(
             val density = LocalDensity.current
             val arenaWidthPx = with(density) { maxWidth.toPx() }
             val arenaHeightPx = with(density) { maxHeight.toPx() }
-            val balloonWidthDp = 128.dp
-            val balloonHeightDp = 148.dp
+            val balloonWidthDp = 150.dp
+            val balloonHeightDp = 164.dp
             val balloonWidthPx = with(density) { balloonWidthDp.toPx() }
 
             uiState.activeBalloons.forEach { balloon ->
@@ -700,6 +607,8 @@ private fun ActiveBalloonArena(
 
                 RisingBalloonNode(
                     balloon = balloon,
+                    fontStyle = uiState.balloonFontStyle,
+                    fontSizeSp = uiState.balloonFontSizeSp,
                     modifier = Modifier
                         .size(width = balloonWidthDp, height = balloonHeightDp)
                         .offset { IntOffset(clampedX.roundToInt(), yPx.roundToInt()) },
@@ -823,6 +732,8 @@ private fun ActiveBalloonArena(
 @Composable
 private fun RisingBalloonNode(
     balloon: ActiveBalloon,
+    fontStyle: BalloonFontStyle,
+    fontSizeSp: Int,
     modifier: Modifier = Modifier,
 ) {
     val popScale by animateFloatAsState(
@@ -904,36 +815,45 @@ private fun RisingBalloonNode(
             drawPath(path = knotPath, color = mainColor)
         }
 
-        // Centered vocalized word inside balloon oval
+        // High-contrast word panel: never place white lettering directly on
+        // a bright balloon gradient where tashkeel marks become difficult to see.
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(104.dp)
-                .padding(horizontal = 10.dp),
+                .height(116.dp)
+                .padding(horizontal = 7.dp),
             contentAlignment = Alignment.Center,
         ) {
             if (balloon.isPopped) {
                 Text(
                     text = "💥 ⭐",
-                    fontSize = 26.sp,
+                    fontSize = 28.sp,
                     textAlign = TextAlign.Center,
                 )
             } else {
                 val wordLen = balloon.word.normalizedWord.length
-                val textSize = when {
-                    wordLen >= 8 -> 17.sp
-                    wordLen >= 6 -> 19.sp
-                    else -> 21.sp
+                val textSize = (fontSizeSp - when {
+                    wordLen >= 9 -> 5
+                    wordLen >= 7 -> 3
+                    else -> 0
+                }).coerceIn(20, 36).sp
+                Surface(
+                    color = Color(0xFFF8FAFC).copy(alpha = 0.97f),
+                    contentColor = Color(0xFF102A43),
+                    shape = RoundedCornerShape(16.dp),
+                    border = BorderStroke(1.dp, Color(0xFF102A43).copy(alpha = 0.16f)),
+                ) {
+                    Text(
+                        text = balloon.word.vocalizedWord,
+                        fontFamily = if (fontStyle == BalloonFontStyle.AMIRI) AmiriFontFamily else FontFamily.Default,
+                        fontSize = textSize,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = Color(0xFF102A43),
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                    )
                 }
-                Text(
-                    text = balloon.word.vocalizedWord,
-                    fontFamily = AmiriFontFamily,
-                    fontSize = textSize,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.White,
-                    textAlign = TextAlign.Center,
-                    maxLines = 1,
-                )
             }
         }
     }
@@ -947,6 +867,7 @@ private fun BalloonSummaryView(
     onSpeakWord: (String) -> Unit,
     onPlayAgain: () -> Unit,
     onBackToSetup: () -> Unit,
+    onOpenWordTraining: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     LazyColumn(
@@ -1016,7 +937,7 @@ private fun BalloonSummaryView(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            summary.missedWords.forEach { word ->
+                            summary.missedWords.distinct().forEach { word ->
                                 Surface(
                                     shape = RoundedCornerShape(14.dp),
                                     color = SoftRedBg,
@@ -1046,6 +967,19 @@ private fun BalloonSummaryView(
                             }
                         }
                     }
+                }
+            }
+        }
+
+        if (summary.missedWords.isNotEmpty()) {
+            item {
+                Button(
+                    onClick = onOpenWordTraining,
+                    modifier = Modifier.fillMaxWidth().height(52.dp).testTag("summary_open_word_training"),
+                    colors = ButtonDefaults.buttonColors(containerColor = RoyalBlue),
+                    shape = RoundedCornerShape(14.dp),
+                ) {
+                    Text("تَدَرَّبْ عَلَى الْكَلِمَاتِ الَّتِي فَاتَتْكَ")
                 }
             }
         }

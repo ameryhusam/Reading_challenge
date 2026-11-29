@@ -100,3 +100,21 @@ data class CustomStoryEntity(
     val vocalizedText: String,
     val createdAt: Long = System.currentTimeMillis(),
 )
+
+
+@Entity(
+    tableName = "word_practice_items",
+    indices = [Index(value = ["studentId", "normalizedWord"], unique = true), Index(value = ["studentId", "mastered", "missCount"])],
+)
+data class WordPracticeEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val studentId: Long,
+    val normalizedWord: String,
+    val vocalizedWord: String,
+    val missCount: Int = 1,
+    val consecutiveCorrect: Int = 0,
+    val mastered: Boolean = false,
+    val firstSeenAt: Long = System.currentTimeMillis(),
+    val lastMissedAt: Long = System.currentTimeMillis(),
+    val lastPracticedAt: Long = 0L,
+)

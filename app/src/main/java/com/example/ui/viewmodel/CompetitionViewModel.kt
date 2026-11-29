@@ -404,6 +404,7 @@ class CompetitionViewModel(application: Application) : AndroidViewModel(applicat
                     alreadyUnlockedBadgeIds = unlockedBadges,
                     recordingFilePath = currentRecordingPath,
                     manualErrorOverrides = state.manualErrorOverrides,
+                    assessmentAccuracyMode = runCatching { com.example.domain.model.AssessmentAccuracyMode.valueOf(repository.assessmentAccuracyMode.firstOrNull() ?: "HIGH") }.getOrDefault(com.example.domain.model.AssessmentAccuracyMode.HIGH),
                 ),
             )
 

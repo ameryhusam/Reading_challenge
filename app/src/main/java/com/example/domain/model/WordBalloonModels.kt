@@ -13,6 +13,21 @@ enum class BalloonCategory(
     CHALLENGE_WORDS("مُفْرَدَاتُ التَّحَدِّي", "كَلِمَاتٌ شَائِعَةٌ فِي قِصَصِ تَحَدِّي الْقِرَاءَةِ"),
 }
 
+enum class BalloonDifficulty(
+    val labelAr: String,
+    val additionalBalloons: Int,
+    val spawnIntervalAdjustmentMillis: Long,
+) {
+    RELAXED("سَهْلٌ", -1, -450L),
+    BALANCED("مُتَوَازِنٌ", 0, 0L),
+    CHALLENGE("تَحَدٍّ", 1, 250L),
+}
+
+enum class BalloonFontStyle(val labelAr: String) {
+    AMIRI("أَمِيرِيّ"),
+    SYSTEM("الْخَطُّ الْوَاضِحُ"),
+}
+
 enum class BalloonSpeed(
     val labelAr: String,
     val emoji: String,
@@ -23,7 +38,7 @@ enum class BalloonSpeed(
 ) {
     SLOW("بَطِيءٌ", "🐢", 0.085f, 0.115f, 2200L, 3),
     MEDIUM("مُتَوَسِّطٌ", "🐇", 0.125f, 0.165f, 1650L, 4),
-    FAST("سَرِيعٌ", "🚀", 0.175f, 0.225f, 1250L, 5),
+    FAST("سَرِيعٌ", "⚡", 0.175f, 0.225f, 1250L, 5),
 }
 
 enum class BalloonDuration(
@@ -108,9 +123,9 @@ object WordBalloonBank {
                 "رَسَّامٌ", "بُنَيَّتِي",
             ).map { entry(it, BalloonCategory.SHADDAH_TANWEEN) } +
             listOf(
-                // مفردات التحدي (22 كلمة)
+                // مفردات التحدي (21 كلمة)
                 "حَدِيقَةٌ", "مَكْتَبَةٌ", "فَرَاشَةٌ", "غَيْمَةٌ",
-                "صَارُوخٌ", "مُسَابَقَةٌ", "أَمَانَةٌ", "تَعَاوُنٌ",
+                "مُسَابَقَةٌ", "أَمَانَةٌ", "تَعَاوُنٌ",
                 "حِكْمَةٌ", "شَجَاعَةٌ", "نَظَافَةٌ", "طَبِيعَةٌ",
                 "عُصْفُورٌ", "مَدْرَسَةٌ", "تِلْمِيذٌ", "شَهَادَةٌ",
                 "جَائِزَةٌ", "إِبْدَاعٌ", "مَعْرِفَةٌ", "مُسْتَقْبَلٌ",
@@ -118,12 +133,22 @@ object WordBalloonBank {
             ).map { entry(it, BalloonCategory.CHALLENGE_WORDS) }
     }
 
-    fun wordsForCategory(category: BalloonCategory): List<BalloonWordEntry> {
-        return if (category == BalloonCategory.ALL) {
+    fun wordsForCategory(
+        category: BalloonCategory,
+        level: StoryDifficulty = StoryDifficulty.ADVANCED,
+    ): List<BalloonWordEntry> {
+        val categoryWords = if (category == BalloonCategory.ALL) {
             allWords
         } else {
             allWords.filter { it.category == category }
         }
+        val levelWords = when (level) {
+            StoryDifficulty.BEGINNER -> categoryWords.filter { it.normalizedWord.length <= 6 }
+            StoryDifficulty.INTERMEDIATE -> categoryWords.filter { it.normalizedWord.length <= 8 }
+            StoryDifficulty.ADVANCED -> categoryWords
+        }
+        // A selected category should never become empty at a lower level.
+        return levelWords.ifEmpty { categoryWords }
     }
 }
 
