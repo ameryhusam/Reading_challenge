@@ -254,6 +254,7 @@ class ReadingProgressRepository(
             recordWordsForPractice(
                 studentId,
                 result.wordEvaluations.filter { !it.isCorrect }.map { it.token.rawWord },
+                incrementExistingMisses = false,
             )
 
             if (result.unlockedBadges.isNotEmpty()) {
@@ -350,7 +351,7 @@ class ReadingProgressRepository(
     fun observeWordPracticeItems(studentId: Long): Flow<List<WordPracticeEntity>> =
         wordPracticeDao.observeForStudent(studentId)
 
-    private suspend fun recordWordsForPractice(studentId: Long, words: List<String>) {
+    private suspend fun recordWordsForPractice(studentId: Long, words: List<String>, incrementExistingMisses: Boolean = true) {
         words.groupBy { ArabicTextAnalyzer.normalizeWord(it) }
             .filterKeys { it.isNotBlank() }
             .forEach { (normalized, occurrences) ->
@@ -369,7 +370,7 @@ class ReadingProgressRepository(
                     wordPracticeDao.update(
                         existing.copy(
                             vocalizedWord = rawWord,
-                            missCount = existing.missCount + occurrences.size,
+                            missCount = existing.missCount + if (incrementExistingMisses) occurrences.size else 0,
                             consecutiveCorrect = 0,
                             mastered = false,
                             lastMissedAt = System.currentTimeMillis(),
