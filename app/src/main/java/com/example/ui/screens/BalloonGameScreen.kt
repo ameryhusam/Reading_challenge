@@ -339,113 +339,35 @@ private fun BalloonSetupAndHistoryView(
             }
         }
 
-        // Settings Card
+        // Game configuration is managed centrally from the Settings tab.
         item {
             Card(
                 shape = RoundedCornerShape(22.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(
                     modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
+                    Text("إِعْدَادَاتُ جَوْلَتِكَ", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Text(
-                        text = "١. اخْتَرْ نَوْعَ الْكَلِمَاتِ:",
-                        style = MaterialTheme.typography.titleMedium,
+                        "المستوى: ${uiState.selectedLevel.labelAr} • الصعوبة: ${uiState.selectedDifficulty.labelAr}",
+                        style = MaterialTheme.typography.bodyMedium,
                     )
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        BalloonCategory.entries.forEach { category ->
-                            FilterChip(
-                                selected = uiState.selectedCategory == category,
-                                onClick = { onSelectCategory(category) },
-                                label = { Text(category.labelAr) },
-                                modifier = Modifier.testTag("balloon_cat_${category.name}"),
-                            )
-                        }
-                    }
                     Text(
-                        text = uiState.selectedCategory.descriptionAr,
+                        "السرعة: ${uiState.selectedSpeed.labelAr} • المدة: ${uiState.selectedDuration.labelAr}",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Text(
+                        "نوع الكلمات: ${uiState.selectedCategory.labelAr} • حجم الخط: ${uiState.balloonFontSizeSp}",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Text(
+                        "يمكنك تغيير المستوى والصعوبة والسرعة ونوع الكلمات والخط من تبويب الإعدادات.",
                         style = MaterialTheme.typography.labelMedium,
-                        color = BrightBlue,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-
-                    Text(
-                        text = "٢. سُرْعَةُ صُعُودِ الْبَالُونَاتِ:",
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        BalloonSpeed.entries.forEach { speed ->
-                            FilterChip(
-                                selected = uiState.selectedSpeed == speed,
-                                onClick = { onSelectSpeed(speed) },
-                                label = { Text("${speed.emoji} ${speed.labelAr}") },
-                                modifier = Modifier.testTag("balloon_speed_${speed.name}"),
-                            )
-                        }
-                    }
-
-                    Text(
-                        text = "٣. مُدَّةُ الْمُؤَقِّتِ:",
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        BalloonDuration.entries.forEach { duration ->
-                            FilterChip(
-                                selected = uiState.selectedDuration == duration,
-                                onClick = { onSelectDuration(duration) },
-                                label = { Text(duration.labelAr) },
-                                modifier = Modifier.testTag("balloon_dur_${duration.seconds}"),
-                            )
-                        }
-                    }
-
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = SkyTint.copy(alpha = 0.65f),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 12.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "تَفْضِيلُ التَّعَرُّفِ الصَّوْتِيِّ بِلَا إِنْتَرْنِت",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = RoyalBlue,
-                                )
-                                Text(
-                                    text = if (uiState.isOnDeviceSpeechSupported) {
-                                        "مُحَرِّكُ الْجِهَازِ الْمَحَلِّيُّ مُتَاحٌ لِلسُّرْعَةِ"
-                                    } else {
-                                        "سَيَعْمَلُ التَّعَرُّفُ التِّلْقَائِيُّ عَبْرَ النِّظَامِ"
-                                    },
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                            Switch(
-                                checked = uiState.preferOfflineSpeech,
-                                onCheckedChange = onTogglePreferOffline,
-                                modifier = Modifier.testTag("balloon_offline_switch"),
-                            )
-                        }
-                    }
-
                     if (permissionDeniedNotice) {
                         Surface(
                             shape = RoundedCornerShape(14.dp),
@@ -467,22 +389,15 @@ private fun BalloonSetupAndHistoryView(
                             }
                         }
                     }
-
                     Button(
                         onClick = onStartWithMic,
                         colors = ButtonDefaults.buttonColors(containerColor = EmeraldGreen),
                         shape = RoundedCornerShape(16.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(54.dp)
-                            .testTag("start_balloon_game_button"),
+                        modifier = Modifier.fillMaxWidth().height(54.dp).testTag("start_balloon_game_button"),
                     ) {
                         Icon(Icons.Filled.PlayArrow, contentDescription = null)
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "ابْدَأْ تَدْرِيبَ الْبَالُونَاتِ",
-                            style = MaterialTheme.typography.titleMedium,
-                        )
+                        Text("ابْدَأْ تَدْرِيبَ الْبَالُونَاتِ", style = MaterialTheme.typography.titleMedium)
                     }
                 }
             }
