@@ -133,14 +133,16 @@ abstract class AppDatabase : RoomDatabase() {
                     val updates = mutableListOf<Pair<Long, String>>()
                     db.query("SELECT id, vocalizedWord FROM $table").use { cursor ->
                         while (cursor.moveToNext()) {
-                            updates += cursor.getLong(0) to
-                                com.example.domain.arabic.ArabicTextAnalyzer.normalizeWord(cursor.getString(1))
+                            updates.add(
+                                cursor.getLong(0) to
+                                    com.example.domain.arabic.ArabicTextAnalyzer.normalizeWord(cursor.getString(1)),
+                            )
                         }
                     }
                     updates.forEach { (id, normalized) ->
                         db.execSQL(
                             "UPDATE $table SET normalizedWord = ? WHERE id = ?",
-                            arrayOf(normalized, id),
+                            arrayOf<Any>(normalized, id),
                         )
                     }
                 }
