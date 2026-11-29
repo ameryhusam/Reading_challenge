@@ -615,3 +615,22 @@ private fun formatSeconds(totalSeconds: Int): String {
     val secs = totalSeconds % 60
     return String.format(Locale.US, "%02d:%02d", mins, secs)
 }
+
+@Composable
+private fun TagPill(
+    text: String,
+    containerColor: Color,
+    contentColor: Color,
+) {
+    Surface(
+        shape = RoundedCornerShape(50),
+        color = containerColor,
+        contentColor = contentColor,
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelSmall,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+        )
+    }
+}
