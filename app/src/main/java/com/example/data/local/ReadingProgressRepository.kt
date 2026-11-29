@@ -2,6 +2,7 @@ package com.example.data.local
 
 import androidx.room.withTransaction
 import com.example.domain.model.BalloonRoundSummary
+import com.example.domain.model.WordBalloonBank
 import com.example.domain.model.ErrorCategory
 import com.example.domain.model.AssessmentAccuracyMode
 import com.example.domain.model.ReadingAssessmentResult
@@ -93,6 +94,22 @@ class ReadingProgressRepository(
     }
 
     fun observeBalloonWordBank(): Flow<List<BalloonWordEntity>> = balloonWordDao.observeAll()
+
+    suspend fun seedDefaultBalloonWords() {
+        val defaults = WordBalloonBank.allWords.map { word ->
+            BalloonWordEntity(
+                vocalizedWord = word.vocalizedWord,
+                normalizedWord = word.normalizedWord,
+                category = word.category.name,
+                difficulty = when {
+                    word.normalizedWord.length <= 6 -> "BEGINNER"
+                    word.normalizedWord.length <= 8 -> "INTERMEDIATE"
+                    else -> "ADVANCED"
+                },
+            )
+        }
+        balloonWordDao.insertDefaults(defaults)
+    }
 
     suspend fun saveBalloonWord(vocalizedWord: String, category: String, difficulty: String, enabled: Boolean = true, existingId: Long? = null): Long {
         val clean = vocalizedWord.trim()
