@@ -111,6 +111,28 @@ class BalloonGameTest {
     }
 
     @Test
+    fun editing_cannot_disable_final_active_balloon_word() = runTest {
+        repository.seedDefaultBalloonWords()
+        val words = repository.observeBalloonWordBank().first()
+        words.drop(1).forEach { repository.setBalloonWordEnabled(it.id, false) }
+        val lastEnabled = words.first()
+        var rejected = false
+        try {
+            repository.saveBalloonWord(
+                vocalizedWord = lastEnabled.vocalizedWord,
+                category = lastEnabled.category,
+                difficulty = lastEnabled.difficulty,
+                enabled = false,
+                existingId = lastEnabled.id,
+            )
+        } catch (_: IllegalArgumentException) {
+            rejected = true
+        }
+        assertTrue("The final active word must remain enabled.", rejected)
+        assertTrue(repository.observeBalloonWordBank().first().single { it.id == lastEnabled.id }.enabled)
+    }
+
+    @Test
     fun `balloon matcher pops exact spoken word and rejects dual ending mismatch`() {
         val dualEntry = BalloonWordEntry(
             vocalizedWord = "صَدِيقَيْنِ",

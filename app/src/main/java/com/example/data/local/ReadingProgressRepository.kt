@@ -117,12 +117,17 @@ class ReadingProgressRepository(
         require(normalized.isNotBlank()) { "Enter a valid Arabic word." }
         require(category in setOf("DUAL_FORM", "SHADDAH_TANWEEN", "CHALLENGE_WORDS")) { "Invalid word category." }
         require(difficulty in setOf("BEGINNER", "INTERMEDIATE", "ADVANCED")) { "Invalid difficulty." }
+        val existing = existingId?.let { balloonWordDao.getById(it) }
+        if (existingId != null && existing == null) {
+            throw IllegalArgumentException("Word to update was not found.")
+        }
+        if (existing?.enabled == true && !enabled) {
+            require(balloonWordDao.countEnabled() > 1) { "Keep at least one active word in the game." }
+        }
         val duplicate = balloonWordDao.findByNormalized(normalized)
         require(duplicate == null || duplicate.id == existingId) { "This word already exists." }
         val now = System.currentTimeMillis()
-        if (existingId == null) return balloonWordDao.insert(BalloonWordEntity(vocalizedWord = clean, normalizedWord = normalized, category = category, difficulty = difficulty, enabled = enabled, createdAt = now, updatedAt = now))
-        val existing = balloonWordDao.getById(existingId)
-            ?: throw IllegalArgumentException("Word to update was not found.")
+        if (existing == null) return balloonWordDao.insert(BalloonWordEntity(vocalizedWord = clean, normalizedWord = normalized, category = category, difficulty = difficulty, enabled = enabled, createdAt = now, updatedAt = now))
         balloonWordDao.update(existing.copy(vocalizedWord = clean, normalizedWord = normalized, category = category, difficulty = difficulty, enabled = enabled, updatedAt = now))
         return existingId
     }
@@ -357,6 +362,8 @@ class ReadingProgressRepository(
         return database.withTransaction {
             val existing = sessionDao.getSessionById(sessionId)
                 ?: return@withTransaction saveAssessmentResult(studentId, result)
+            require(existing.studentId == studentId) { "Assessment session does not belong to this student." }
+            require(existing.storyId == result.storyId) { "Audited result does not match the saved story." }
             val student = studentDao.getStudentById(studentId)
                 ?: throw IllegalStateException("Student profile not found: $studentId")
 
@@ -407,10 +414,16 @@ class ReadingProgressRepository(
                 )
             }
 
-            val recalculatedBestWpm = sessionDao.getBestWpm(studentId) ?: result.wpm
+            val studentSessions = sessionDao.getSessionsForStudent(studentId)
+            val recalculatedBestWpm = studentSessions.maxOfOrNull { it.wpm } ?: result.wpm
+            val recalculatedTotalStars = studentSessions
+                .groupBy { it.storyId }
+                .values
+                .sumOf { storySessions -> storySessions.maxOfOrNull { it.starsEarned } ?: 0 }
             studentDao.updateStudent(
                 student.copy(
                     totalPoints = max(0, student.totalPoints + pointsDelta),
+                    totalStars = recalculatedTotalStars,
                     bestWpm = recalculatedBestWpm,
                 ),
             )

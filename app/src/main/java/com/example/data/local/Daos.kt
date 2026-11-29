@@ -41,6 +41,9 @@ interface SessionDao {
     @Query("SELECT * FROM reading_sessions WHERE id = :sessionId")
     suspend fun getSessionById(sessionId: Long): ReadingSessionEntity?
 
+    @Query("SELECT * FROM reading_sessions WHERE studentId = :studentId")
+    suspend fun getSessionsForStudent(studentId: Long): List<ReadingSessionEntity>
+
     @Query("SELECT * FROM reading_sessions WHERE studentId = :studentId AND storyId = :storyId ORDER BY timestamp DESC")
     suspend fun getSessionsForStory(studentId: Long, storyId: Int): List<ReadingSessionEntity>
 

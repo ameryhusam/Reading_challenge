@@ -204,6 +204,48 @@ class ReadingDatabaseAndUiTest {
     }
 
     @Test
+    fun audited_saved_result_recalculates_best_stars() = runBlocking {
+        val studentId = repository.createAndSelectStudent("سَلْمَى", "🦋", 9)
+        val story = StoryLibraryRepository.getById(1)!!
+        val initial = LocalArabicReadingAnalyzer().evaluate(
+            ReadingEvaluationInput(
+                story = story, spokenTranscript = story.vocalizedText, elapsedSeconds = 60,
+                durationModeSeconds = 60, previousBestWpm = 0, previousBestAccuracy = 0,
+                completedSessionsCount = 0, alreadyUnlockedBadgeIds = emptySet(),
+            ),
+        )
+        val sessionId = repository.saveAssessmentResult(studentId, initial)
+        assertTrue((repository.observeStudent(studentId).first()?.totalStars ?: 0) > 0)
+
+        repository.updateAuditedAssessmentResult(sessionId, studentId, initial.copy(starsEarned = 0))
+
+        val savedStudent = repository.observeStudent(studentId).first()
+        assertEquals(0, savedStudent?.totalStars)
+    }
+
+    @Test
+    fun audited_result_cannot_modify_another_students_session() = runBlocking {
+        val firstStudent = repository.createAndSelectStudent("سَلْمَى", "🦋", 9)
+        val story = StoryLibraryRepository.getById(1)!!
+        val result = LocalArabicReadingAnalyzer().evaluate(
+            ReadingEvaluationInput(
+                story = story, spokenTranscript = story.vocalizedText, elapsedSeconds = 60,
+                durationModeSeconds = 60, previousBestWpm = 0, previousBestAccuracy = 0,
+                completedSessionsCount = 0, alreadyUnlockedBadgeIds = emptySet(),
+            ),
+        )
+        val sessionId = repository.saveAssessmentResult(firstStudent, result)
+        val secondStudent = repository.createAndSelectStudent("آدَمُ", "🐼", 9)
+        var rejected = false
+        try {
+            repository.updateAuditedAssessmentResult(sessionId, secondStudent, result)
+        } catch (_: IllegalArgumentException) {
+            rejected = true
+        }
+        assertTrue("A session must not be editable by another student profile.", rejected)
+    }
+
+    @Test
     fun `misread story words are added to the same prioritized training queue`() = runBlocking {
         val studentId = repository.createAndSelectStudent("آدَمُ", "🐼", 9)
         val text = "كَتَبَ الْوَلَدُ"
