@@ -31,6 +31,7 @@ class LocalPreferencesRepository(private val context: Context) {
         val BALLOON_LEVEL = stringPreferencesKey("balloon_level")
         val BALLOON_FONT_STYLE = stringPreferencesKey("balloon_font_style")
         val BALLOON_FONT_SIZE = intPreferencesKey("balloon_font_size")
+        val ASSESSMENT_ACCURACY_MODE = stringPreferencesKey("assessment_accuracy_mode")
     }
 
     val activeStudentId: Flow<Long?> = context.dataStore.data.map { prefs ->
@@ -68,6 +69,7 @@ class LocalPreferencesRepository(private val context: Context) {
     val balloonLevel: Flow<String> = context.dataStore.data.map { it[Keys.BALLOON_LEVEL] ?: "BEGINNER" }
     val balloonFontStyle: Flow<String> = context.dataStore.data.map { it[Keys.BALLOON_FONT_STYLE] ?: "AMIRI" }
     val balloonFontSize: Flow<Int> = context.dataStore.data.map { it[Keys.BALLOON_FONT_SIZE] ?: 26 }
+    val assessmentAccuracyMode: Flow<String> = context.dataStore.data.map { it[Keys.ASSESSMENT_ACCURACY_MODE] ?: "HIGH" }
 
     suspend fun setBalloonCategory(value: String) {
         require(value in setOf("ALL", "DUAL_FORM", "SHADDAH_TANWEEN", "CHALLENGE_WORDS"))
@@ -97,6 +99,11 @@ class LocalPreferencesRepository(private val context: Context) {
     suspend fun setBalloonFontStyle(value: String) {
         require(value in setOf("AMIRI", "SYSTEM"))
         context.dataStore.edit { it[Keys.BALLOON_FONT_STYLE] = value }
+    }
+
+    suspend fun setAssessmentAccuracyMode(value: String) {
+        require(value in setOf("HIGH", "BASE_WORDS_ONLY"))
+        context.dataStore.edit { it[Keys.ASSESSMENT_ACCURACY_MODE] = value }
     }
 
     suspend fun setBalloonFontSize(value: Int) {
