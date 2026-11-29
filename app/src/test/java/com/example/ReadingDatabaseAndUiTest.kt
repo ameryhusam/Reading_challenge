@@ -262,7 +262,34 @@ class ReadingDatabaseAndUiTest {
     }
 
     @Test
-    fun `room migrations 1 to 2 to 5 upgrade schema cleanly`() {
+    fun `custom story can be edited and deleted without affecting built in stories`() = runBlocking {
+        val id = repository.addCustomStory(
+            title = "قِصَّةٌ أُولَى",
+            emoji = "📘",
+            vocalizedText = "قَرَأَ الطِّفْلُ كِتَابًا.",
+            difficulty = StoryDifficulty.BEGINNER,
+            focus = StoryFocus.GENERAL_FLUENCY,
+            moral = "الْقِرَاءَةُ مُفِيدَةٌ",
+        )
+        repository.updateCustomStory(
+            storyId = id,
+            title = "قِصَّةٌ مُحَدَّثَةٌ",
+            emoji = "🌟",
+            vocalizedText = "قَرَأَ الطِّفْلُ كِتَابًا جَدِيدًا.",
+            difficulty = StoryDifficulty.INTERMEDIATE,
+            focus = StoryFocus.SHADDAH_TANWEEN,
+            moral = "نَتَعَلَّمُ كُلَّ يَوْمٍ",
+        )
+        val updated = repository.getStoryById(id)
+        assertEquals("قِصَّةٌ مُحَدَّثَةٌ", updated?.title)
+        assertEquals(StoryDifficulty.INTERMEDIATE, updated?.difficulty)
+        repository.deleteCustomStory(id)
+        assertEquals(null, repository.getStoryById(id))
+        assertNotNull(repository.getStoryById(1))
+    }
+
+    @Test
+    fun `room migrations 1 to 2 to 6 upgrade schema cleanly`() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val dbName = "migration_test_${System.currentTimeMillis()}.db"
         val factory = androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory()
@@ -324,6 +351,7 @@ class ReadingDatabaseAndUiTest {
         AppDatabase.MIGRATION_2_3.migrate(db)
         AppDatabase.MIGRATION_3_4.migrate(db)
         AppDatabase.MIGRATION_4_5.migrate(db)
+        AppDatabase.MIGRATION_5_6.migrate(db)
 
         db.query("SELECT storyLevel, readingDateIso FROM reading_sessions").use { cursor ->
             assertEquals(2, cursor.columnCount)
@@ -336,6 +364,12 @@ class ReadingDatabaseAndUiTest {
         }
         db.query("SELECT name FROM sqlite_master WHERE type='table' AND name='word_practice_items'").use { cursor ->
             assertTrue(cursor.moveToFirst())
+        }
+        db.query("SELECT name FROM sqlite_master WHERE type='table' AND name='balloon_word_bank'").use { cursor ->
+            assertTrue(cursor.moveToFirst())
+        }
+        db.query("PRAGMA index_list('balloon_word_bank')").use { cursor ->
+            assertTrue(cursor.count >= 2)
         }
         db.query("SELECT readingLevel FROM student_profiles").use { cursor ->
             assertEquals(1, cursor.columnCount)
