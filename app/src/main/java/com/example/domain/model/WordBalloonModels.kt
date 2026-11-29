@@ -19,9 +19,9 @@ enum class BalloonDifficulty(
     val additionalBalloons: Int,
     val spawnIntervalAdjustmentMillis: Long,
 ) {
-    RELAXED("سَهْلٌ", -1, 450L),
+    RELAXED("سَهْلٌ", -1, -450L),
     BALANCED("مُتَوَازِنٌ", 0, 0L),
-    CHALLENGE("تَحَدٍّ", 1, -250L),
+    CHALLENGE("تَحَدٍّ", 1, 250L),
 }
 
 enum class BalloonFontStyle(val labelAr: String) {
