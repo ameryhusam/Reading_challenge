@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.domain.model.ErrorCategory
+import com.example.domain.arabic.ArabicTextAnalyzer
 import com.example.domain.model.ReadingAssessmentResult
 import com.example.ui.theme.AmberContainer
 import com.example.ui.theme.BrightBlue
@@ -72,6 +73,7 @@ fun AssessmentReportSection(
     modifier: Modifier = Modifier,
 ) {
     val wrongEvaluations = result.wordEvaluations.filter { !it.isCorrect }
+    val minorTashkeelEvaluations = result.wordEvaluations.filter { it.isMinorError }
 
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -337,7 +339,7 @@ fun AssessmentReportSection(
                     style = MaterialTheme.typography.titleLarge,
                 )
 
-                if (wrongEvaluations.isEmpty()) {
+                if (wrongEvaluations.isEmpty() && minorTashkeelEvaluations.isEmpty()) {
                     Surface(
                         shape = RoundedCornerShape(14.dp),
                         color = MintLight,
@@ -372,6 +374,47 @@ fun AssessmentReportSection(
                         }
                     }
 
+                    if (minorTashkeelEvaluations.isNotEmpty()) {
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = AmberContainer,
+                            border = BorderStroke(1.dp, WarmAmber.copy(alpha = 0.55f)),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Text(
+                                    text = "مُلَاحَظَاتُ التَّشْكِيلِ الْبَسِيطَةُ: ${minorTashkeelEvaluations.size}",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = OnAmberContainer,
+                                )
+                                Text(
+                                    text = "قُرِئَتِ الْكَلِمَاتُ بِحُرُوفِهَا الصَّحِيحَةِ، وَتَبْقَى مُرَاجَعَةُ الْحَرَكَاتِ أَوِ الشَّدَّةِ أَوِ التَّنْوِينِ. لَا تُحْسَبُ هَذِهِ الْمُلَاحَظَاتُ كَأَخْطَاءٍ فِي قِرَاءَةِ الْكَلِمَةِ.",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = OnAmberContainer,
+                                )
+                                minorTashkeelEvaluations.take(8).forEach { eval ->
+                                    Text(
+                                        text = "${eval.token.index1Based}. ${eval.token.rawWord} — ${eval.errorCategory?.labelAr.orEmpty()}",
+                                        style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold),
+                                        color = OnAmberContainer,
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    if (!ArabicTextAnalyzer.containsAnyDiacritics(result.spokenTranscript)) {
+                        Text(
+                            text = "ملاحظة: محرك التعرّف الصوتي لا يحدد الحركات القصيرة عادةً؛ لذلك لا يمكن تأكيد خطأ التشكيل من التسجيل الآلي وحده. تظهر ملاحظات التشكيل عند توفر نص منطوق مشكول أو بعد المراجعة اليدوية.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+
+                    if (wrongEvaluations.isNotEmpty()) {
                     // Wrong words practice buttons
                     Text(
                         text = "كَلِمَاتٌ تَحْتَاجُ تَرْكِيزًا وَتَدْرِيبًا (اضْغَطْ لِسَمَاعِ النُّطْقِ الصَّحِيحِ):",
@@ -432,6 +475,7 @@ fun AssessmentReportSection(
                                 )
                             }
                         }
+                    }
                     }
                 }
             }
