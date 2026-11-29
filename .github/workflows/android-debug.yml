@@ -2,16 +2,13 @@ name: Android Debug Build
 
 on:
   push:
+    branches: [master]
   pull_request:
     branches: [master]
   workflow_dispatch:
 
 permissions:
   contents: read
-
-concurrency:
-  group: android-debug-build
-  cancel-in-progress: true
 
 jobs:
   test-and-build:
