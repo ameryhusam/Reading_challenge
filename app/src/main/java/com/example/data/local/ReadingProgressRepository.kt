@@ -254,7 +254,6 @@ class ReadingProgressRepository(
             recordWordsForPractice(
                 studentId,
                 result.wordEvaluations.filter { !it.isCorrect }.map { it.token.rawWord },
-                incrementExistingMisses = false,
             )
 
             if (result.unlockedBadges.isNotEmpty()) {
@@ -324,6 +323,7 @@ class ReadingProgressRepository(
             recordWordsForPractice(
                 studentId,
                 result.wordEvaluations.filter { !it.isCorrect }.map { it.token.rawWord },
+                incrementExistingMisses = false,
             )
 
             if (result.unlockedBadges.isNotEmpty()) {
