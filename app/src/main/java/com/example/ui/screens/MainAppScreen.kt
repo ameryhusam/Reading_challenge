@@ -170,6 +170,7 @@ fun MainAppScreen(
     val liveColoringEnabled by appViewModel.liveColoringEnabled.collectAsStateWithLifecycle()
     val assessmentAccuracyMode by appViewModel.assessmentAccuracyMode.collectAsStateWithLifecycle()
     val allStories by appViewModel.allStories.collectAsStateWithLifecycle()
+    val customStories by appViewModel.customStories.collectAsStateWithLifecycle()
     val selectedReadingLevel = runCatching { com.example.domain.model.StoryDifficulty.valueOf(activeStudent?.readingLevel ?: "BEGINNER") }
         .getOrDefault(com.example.domain.model.StoryDifficulty.BEGINNER)
 
@@ -353,17 +354,8 @@ fun MainAppScreen(
 
                         composable(ROUTE_LIBRARY) {
                             LibraryScreen(
-                                stories = filteredStories,
-                                filterState = filterState,
-                                storyBestMap = storyBestMap,
-                                onFocusSelected = appViewModel::setFocusFilter,
-                                onDifficultySelected = appViewModel::setDifficultyFilter,
-                                onLengthSelected = appViewModel::setLengthFilter,
-                                onOpenStory = { storyId, duration -> openReader(storyId, duration) },
+                                customStories = customStories,
                                 onAddStory = { showAddStoryDialog = true },
-                                onChooseLevel = {
-                                    navController.navigate(ROUTE_LEVEL_SELECTION) { launchSingleTop = true }
-                                },
                             )
                         }
 
