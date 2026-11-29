@@ -42,6 +42,11 @@ class ReadingProgressRepository(
                 customStories.map { it.toDomainStory() }
         }
 
+    fun observeCustomStories(): Flow<List<Story>> =
+        customStoryDao.observeAllCustomStories().map { customStories ->
+            customStories.map { it.toDomainStory() }
+        }
+
     suspend fun getStoryById(storyId: Int): Story? {
         if (storyId >= 0) return com.example.data.stories.StoryLibraryRepository.getById(storyId)
         return customStoryDao.getCustomStoryById(-storyId.toLong())?.toDomainStory()
