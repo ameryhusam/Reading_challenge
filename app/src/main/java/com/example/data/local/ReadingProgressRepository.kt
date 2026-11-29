@@ -90,6 +90,10 @@ class ReadingProgressRepository(
     val activeStudentId: Flow<Long?> = prefs.activeStudentId
     val showWordNumbers: Flow<Boolean> = prefs.showWordNumbers
     val fontSizeSp: Flow<Int> = prefs.fontSizeSp
+    val defaultDurationSeconds: Flow<Int> = prefs.defaultDurationSeconds
+    val engineMode: Flow<String> = prefs.engineMode
+    val preferOfflineSpeech: Flow<Boolean> = prefs.preferOfflineSpeech
+    val liveColoringEnabled: Flow<Boolean> = prefs.liveColoringEnabled
 
     fun observeStudent(studentId: Long): Flow<StudentProfileEntity?> =
         studentDao.observeStudentById(studentId)
@@ -160,6 +164,10 @@ class ReadingProgressRepository(
     suspend fun setShowWordNumbers(show: Boolean) = prefs.setShowWordNumbers(show)
 
     suspend fun setFontSizeSp(sizeSp: Int) = prefs.setFontSizeSp(sizeSp)
+    suspend fun setDefaultDurationSeconds(seconds: Int) = prefs.setDefaultDurationSeconds(seconds)
+    suspend fun setEngineMode(mode: String) = prefs.setEngineMode(mode)
+    suspend fun setPreferOfflineSpeech(preferOffline: Boolean) = prefs.setPreferOfflineSpeech(preferOffline)
+    suspend fun setLiveColoringEnabled(enabled: Boolean) = prefs.setLiveColoringEnabled(enabled)
 
     suspend fun getPreviousBestForStory(studentId: Long, storyId: Int): Pair<Int, Int> {
         val sessions = sessionDao.getSessionsForStory(studentId, storyId)
