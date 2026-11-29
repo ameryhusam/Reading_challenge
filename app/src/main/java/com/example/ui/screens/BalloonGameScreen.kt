@@ -121,6 +121,7 @@ fun BalloonGameScreen(
     onSpeakWord: (String) -> Unit,
     onDismissSummary: () -> Unit,
     onOpenWordTraining: () -> Unit,
+    onManageWords: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     BackHandler(enabled = uiState.isPlaying) {
@@ -185,6 +186,7 @@ fun BalloonGameScreen(
                 permissionDeniedNotice = permissionDeniedNotice,
                 onStartWithMic = { requestMicAndStart() },
                 onStartPracticeMode = { onStartGame(false) },
+                onManageWords = onManageWords,
                 modifier = modifier,
             )
         }
@@ -240,6 +242,7 @@ private fun BalloonSetupAndHistoryView(
     permissionDeniedNotice: Boolean,
     onStartWithMic: () -> Unit,
     onStartPracticeMode: () -> Unit,
+    onManageWords: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val bestBalloonWpm = remember(balloonSessions) {
@@ -380,6 +383,14 @@ private fun BalloonSetupAndHistoryView(
                                 }
                             }
                         }
+                    }
+                    OutlinedButton(
+                        onClick = onManageWords,
+                        modifier = Modifier.fillMaxWidth().testTag("manage_balloon_word_bank"),
+                    ) {
+                        Icon(Icons.Filled.Edit, contentDescription = null)
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("إِدَارَةُ قَامُوسِ الْكَلِمَاتِ")
                     }
                     Button(
                         onClick = onStartWithMic,
