@@ -75,6 +75,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -85,6 +86,7 @@ import com.example.domain.model.ActiveBalloon
 import com.example.domain.model.BalloonCategory
 import com.example.domain.model.BalloonColorStyle
 import com.example.domain.model.BalloonDuration
+import com.example.domain.model.BalloonFontStyle
 import com.example.domain.model.BalloonRoundSummary
 import com.example.domain.model.BalloonSpeed
 import com.example.ui.theme.AmberContainer
@@ -615,6 +617,8 @@ private fun ActiveBalloonArena(
 
                 RisingBalloonNode(
                     balloon = balloon,
+                    fontStyle = uiState.balloonFontStyle,
+                    fontSizeSp = uiState.balloonFontSizeSp,
                     modifier = Modifier
                         .size(width = balloonWidthDp, height = balloonHeightDp)
                         .offset { IntOffset(clampedX.roundToInt(), yPx.roundToInt()) },
@@ -738,6 +742,8 @@ private fun ActiveBalloonArena(
 @Composable
 private fun RisingBalloonNode(
     balloon: ActiveBalloon,
+    fontStyle: BalloonFontStyle,
+    fontSizeSp: Int,
     modifier: Modifier = Modifier,
 ) {
     val popScale by animateFloatAsState(
@@ -836,12 +842,11 @@ private fun RisingBalloonNode(
                 )
             } else {
                 val wordLen = balloon.word.normalizedWord.length
-                val textSize = when {
-                    wordLen >= 9 -> 21.sp
-                    wordLen >= 7 -> 23.sp
-                    wordLen >= 5 -> 25.sp
-                    else -> 28.sp
-                }
+                val textSize = (fontSizeSp - when {
+                    wordLen >= 9 -> 5
+                    wordLen >= 7 -> 3
+                    else -> 0
+                }).coerceIn(20, 36).sp
                 Surface(
                     color = Color(0xFFF8FAFC).copy(alpha = 0.97f),
                     contentColor = Color(0xFF102A43),
@@ -850,7 +855,7 @@ private fun RisingBalloonNode(
                 ) {
                     Text(
                         text = balloon.word.vocalizedWord,
-                        fontFamily = AmiriFontFamily,
+                        fontFamily = if (fontStyle == BalloonFontStyle.AMIRI) AmiriFontFamily else FontFamily.Default,
                         fontSize = textSize,
                         fontWeight = FontWeight.ExtraBold,
                         color = Color(0xFF102A43),
