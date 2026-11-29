@@ -366,11 +366,11 @@ class ReadingProgressRepository(
                             missCount = occurrences.size,
                         ),
                     )
-                } else {
+                } else if (incrementExistingMisses) {
                     wordPracticeDao.update(
                         existing.copy(
                             vocalizedWord = rawWord,
-                            missCount = existing.missCount + if (incrementExistingMisses) occurrences.size else 0,
+                            missCount = existing.missCount + occurrences.size,
                             consecutiveCorrect = 0,
                             mastered = false,
                             lastMissedAt = System.currentTimeMillis(),
