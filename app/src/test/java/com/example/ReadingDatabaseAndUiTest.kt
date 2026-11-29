@@ -163,7 +163,33 @@ class ReadingDatabaseAndUiTest {
     }
 
     @Test
-    fun `room migrations 1 to 2 to 4 upgrade schema cleanly`() {
+    fun `missed balloon words become prioritized items and require three correct readings`() = runTest {
+        val studentId = repository.createAndSelectStudent("لَيْلَى", "🦋", 9)
+        val summary = com.example.domain.model.BalloonRoundSummary(
+            category = com.example.domain.model.BalloonCategory.ALL,
+            speed = com.example.domain.model.BalloonSpeed.MEDIUM,
+            durationSeconds = 60, elapsedSeconds = 60, poppedWordsCount = 4,
+            missedWordsCount = 2, wordsPerMinute = 4, accuracyPercent = 67,
+            pointsEarned = 20, poppedWords = emptyList(),
+            missedWords = listOf("صَبَاحًا", "صَبَاحًا", "مُعَلِّمٌ"),
+        )
+        repository.saveBalloonSession(studentId, summary)
+        var queue = repository.observeWordPracticeItems(studentId).first()
+        assertEquals(2, queue.size)
+        val target = queue.first { it.normalizedWord == "صباحا" }
+        assertEquals(1, target.missCount)
+        assertTrue(!target.mastered)
+
+        repository.recordWordTrainingAttempt(studentId, target.normalizedWord, true)
+        repository.recordWordTrainingAttempt(studentId, target.normalizedWord, true)
+        val mastered = repository.recordWordTrainingAttempt(studentId, target.normalizedWord, true)
+        assertTrue(mastered?.mastered == true)
+        queue = repository.observeWordPracticeItems(studentId).first()
+        assertTrue(queue.first { it.normalizedWord == target.normalizedWord }.mastered)
+    }
+
+    @Test
+    fun `room migrations 1 to 2 to 5 upgrade schema cleanly`() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val dbName = "migration_test_${System.currentTimeMillis()}.db"
         val factory = androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory()
@@ -224,6 +250,7 @@ class ReadingDatabaseAndUiTest {
         AppDatabase.MIGRATION_1_2.migrate(db)
         AppDatabase.MIGRATION_2_3.migrate(db)
         AppDatabase.MIGRATION_3_4.migrate(db)
+        AppDatabase.MIGRATION_4_5.migrate(db)
 
         db.query("SELECT storyLevel, readingDateIso FROM reading_sessions").use { cursor ->
             assertEquals(2, cursor.columnCount)
@@ -232,6 +259,9 @@ class ReadingDatabaseAndUiTest {
             assertTrue(cursor.moveToFirst())
         }
         db.query("SELECT name FROM sqlite_master WHERE type='table' AND name='custom_stories'").use { cursor ->
+            assertTrue(cursor.moveToFirst())
+        }
+        db.query("SELECT name FROM sqlite_master WHERE type='table' AND name='word_practice_items'").use { cursor ->
             assertTrue(cursor.moveToFirst())
         }
         db.query("SELECT readingLevel FROM student_profiles").use { cursor ->
