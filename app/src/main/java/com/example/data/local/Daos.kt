@@ -123,3 +123,28 @@ interface WordPracticeDao {
     @Update
     suspend fun update(item: WordPracticeEntity)
 }
+
+
+@Dao
+interface BalloonWordDao {
+    @Query("SELECT * FROM balloon_word_bank ORDER BY difficulty ASC, vocalizedWord COLLATE NOCASE ASC")
+    fun observeAll(): Flow<List<BalloonWordEntity>>
+
+    @Query("SELECT * FROM balloon_word_bank WHERE enabled = 1 ORDER BY difficulty ASC")
+    suspend fun getEnabled(): List<BalloonWordEntity>
+
+    @Query("SELECT * FROM balloon_word_bank WHERE normalizedWord = :normalized LIMIT 1")
+    suspend fun findByNormalized(normalized: String): BalloonWordEntity?
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insert(item: BalloonWordEntity): Long
+
+    @Update
+    suspend fun update(item: BalloonWordEntity)
+
+    @Query("DELETE FROM balloon_word_bank WHERE id = :id")
+    suspend fun delete(id: Long)
+
+    @Query("UPDATE balloon_word_bank SET enabled = :enabled, updatedAt = :updatedAt WHERE id = :id")
+    suspend fun setEnabled(id: Long, enabled: Boolean, updatedAt: Long = System.currentTimeMillis())
+}
