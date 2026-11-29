@@ -25,6 +25,7 @@ import com.example.domain.model.WordBalloonBank
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
@@ -92,6 +93,7 @@ class BalloonViewModel(application: Application) : AndroidViewModel(application)
     )
     val uiState: StateFlow<BalloonUiState> = _uiState.asStateFlow()
 
+    @OptIn(ExperimentalCoroutinesApi::class)
     val wordPracticeItems: StateFlow<List<WordPracticeEntity>> = repository.activeStudentId
         .filterNotNull()
         .flatMapLatest { repository.observeWordPracticeItems(it) }
