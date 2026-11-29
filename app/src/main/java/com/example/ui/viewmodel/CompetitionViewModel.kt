@@ -335,17 +335,11 @@ class CompetitionViewModel(application: Application) : AndroidViewModel(applicat
         val currentEval = result.wordEvaluations.firstOrNull { it.token.index1Based == wordIndex1Based } ?: return
 
         val updatedOverrides = state.manualErrorOverrides.toMutableMap()
-        if (currentEval.isCorrect) {
-            // Mark word wrong under chosen single-harakah/shaddah/tanween/dual category
-            val smartCategory = when {
-                currentEval.token.isDualForm -> ErrorCategory.DUAL_FORM
-                currentEval.token.hasShaddah && state.selectedAuditCategory == ErrorCategory.HARAKAT -> ErrorCategory.SHADDAH
-                currentEval.token.hasTanween && state.selectedAuditCategory == ErrorCategory.HARAKAT -> ErrorCategory.TANWEEN
-                else -> state.selectedAuditCategory
-            }
-            updatedOverrides[wordIndex1Based] = smartCategory
+        if (currentEval.errorCategory == null) {
+            // The reviewer explicitly selects the kind of issue; do not infer it from the token.
+            updatedOverrides[wordIndex1Based] = state.selectedAuditCategory
         } else {
-            // Clear error and mark correct
+            // Tapping a flagged word again clears either a lexical error or a minor tashkeel note.
             updatedOverrides[wordIndex1Based] = null
         }
 
