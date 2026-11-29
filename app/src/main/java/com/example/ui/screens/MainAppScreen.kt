@@ -430,7 +430,6 @@ fun MainAppScreen(
                                 onStartChallenge = competitionViewModel::startReadingChallenge,
                                 onFinishChallenge = competitionViewModel::finishAndEvaluateReading,
                                 onEvaluateManualText = { text -> competitionViewModel.evaluateManualTranscript(text) },
-                                onResetSession = competitionViewModel::resetSession,
                                 onSpeakWord = competitionViewModel::speakWord,
                                 onSpeakFullStory = competitionViewModel::speakFullStory,
                                 onToggleWordAudit = competitionViewModel::toggleWordHarakahAudit,
