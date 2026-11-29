@@ -5,6 +5,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.local.AppDatabase
 import com.example.data.local.BalloonSessionEntity
+import com.example.data.local.BalloonWordEntity
 import com.example.data.local.LocalPreferencesRepository
 import com.example.data.local.ReadingProgressRepository
 import com.example.data.local.ReadingSessionEntity
@@ -116,6 +117,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     val allStories: StateFlow<List<Story>> = repository.observeAllStories()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), StoryLibraryRepository.allStories)
 
+    val balloonWordBank: StateFlow<List<BalloonWordEntity>> = repository.observeBalloonWordBank()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
     val customStories: StateFlow<List<Story>> = repository.observeCustomStories()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
@@ -176,6 +180,21 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             onSaved(id)
         }
     }
+
+    fun updateCustomStory(story: Story, title: String, emoji: String, text: String, difficulty: StoryDifficulty, focus: StoryFocus, moral: String, onSaved: () -> Unit) {
+        viewModelScope.launch { repository.updateCustomStory(story.id, title, emoji, text, difficulty, focus, moral); onSaved() }
+    }
+
+    fun deleteCustomStory(storyId: Int, onDeleted: () -> Unit) {
+        viewModelScope.launch { repository.deleteCustomStory(storyId); onDeleted() }
+    }
+
+    fun saveBalloonWord(word: String, category: String, difficulty: String, enabled: Boolean, id: Long? = null) {
+        viewModelScope.launch { repository.saveBalloonWord(word, category, difficulty, enabled, id) }
+    }
+
+    fun deleteBalloonWord(id: Long) { viewModelScope.launch { repository.deleteBalloonWord(id) } }
+    fun setBalloonWordEnabled(id: Long, enabled: Boolean) { viewModelScope.launch { repository.setBalloonWordEnabled(id, enabled) } }
 
     fun nextStoryId(currentStoryId: Int): Int {
         val stories = allStories.value
