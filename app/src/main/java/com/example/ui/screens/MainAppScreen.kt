@@ -74,6 +74,7 @@ const val ROUTE_BALLOONS = "balloons"
 const val ROUTE_PROGRESS = "progress"
 const val ROUTE_WORD_TRAINING = "word-training"
 const val ROUTE_SETTINGS = "settings"
+const val ROUTE_WORD_BANK = "balloon-word-bank"
 const val ROUTE_READER = "reader/{storyId}?duration={duration}"
 
 private data class TopTabItem(
@@ -168,6 +169,7 @@ fun MainAppScreen(
     val assessmentAccuracyMode by appViewModel.assessmentAccuracyMode.collectAsStateWithLifecycle()
     val allStories by appViewModel.allStories.collectAsStateWithLifecycle()
     val customStories by appViewModel.customStories.collectAsStateWithLifecycle()
+    val balloonWordBank by appViewModel.balloonWordBank.collectAsStateWithLifecycle()
     val selectedReadingLevel = runCatching { com.example.domain.model.StoryDifficulty.valueOf(activeStudent?.readingLevel ?: "BEGINNER") }
         .getOrDefault(com.example.domain.model.StoryDifficulty.BEGINNER)
 
@@ -379,6 +381,17 @@ fun MainAppScreen(
                                 onSpeakWord = balloonViewModel::speakWord,
                                 onDismissSummary = balloonViewModel::dismissSummary,
                                 onOpenWordTraining = { navController.navigate(ROUTE_WORD_TRAINING) },
+                                onManageWords = { navController.navigate(ROUTE_WORD_BANK) },
+                            )
+                        }
+
+                        composable(ROUTE_WORD_BANK) {
+                            BalloonWordBankScreen(
+                                words = balloonWordBank,
+                                onSave = appViewModel::saveBalloonWord,
+                                onDelete = appViewModel::deleteBalloonWord,
+                                onToggleEnabled = appViewModel::setBalloonWordEnabled,
+                                onBack = { navController.popBackStack() },
                             )
                         }
 
