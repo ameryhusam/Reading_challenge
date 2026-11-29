@@ -102,8 +102,19 @@ class ReadingDatabaseAndUiTest {
     }
 
     @Test
-    fun `tashkeel assessment defaults to high accuracy`() = runTest {
-        assertEquals("HIGH", repository.assessmentAccuracyMode.first())
+    fun `reading assessment defaults to high accuracy`() {
+        val story = StoryLibraryRepository.getById(1)!!
+        val input = ReadingEvaluationInput(
+            story = story,
+            spokenTranscript = story.vocalizedText,
+            elapsedSeconds = 10,
+            durationModeSeconds = 0,
+            previousBestWpm = 0,
+            previousBestAccuracy = 0,
+            completedSessionsCount = 0,
+            alreadyUnlockedBadgeIds = emptySet(),
+        )
+        assertEquals(com.example.domain.model.AssessmentAccuracyMode.HIGH, input.assessmentAccuracyMode)
     }
 
     @Test
