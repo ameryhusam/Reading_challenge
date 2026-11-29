@@ -145,6 +145,9 @@ interface BalloonWordDao {
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insert(item: BalloonWordEntity): Long
 
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertDefaults(items: List<BalloonWordEntity>): List<Long>
+
     @Update
     suspend fun update(item: BalloonWordEntity)
 
