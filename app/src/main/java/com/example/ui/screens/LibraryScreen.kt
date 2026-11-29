@@ -137,7 +137,7 @@ fun LibraryScreen(
                                 color = Color.White,
                             )
                             Text(
-                                text = "المُسْتَوَى ١ ثُمَّ المُسْتَوَى ٢ (أَكْثَرُ مِنْ ٦٠ كَلِمَةً لِقِيَاسِ WPM)!",
+                                text = "ثَلَاثَةُ مُسْتَوَيَاتٍ لِتَدَرُّجِ الْقِرَاءَةِ وَإِتْقَانِ التَّشْكِيلِ.",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = Color.White.copy(alpha = 0.92f),
                             )
