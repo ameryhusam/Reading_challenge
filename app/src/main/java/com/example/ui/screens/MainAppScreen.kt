@@ -408,12 +408,21 @@ fun MainAppScreen(
                                 engineMode = engineMode,
                                 preferOfflineSpeech = preferOfflineSpeech,
                                 liveColoringEnabled = liveColoringEnabled,
+                                balloonUiState = balloonUiState,
                                 onToggleWordNumbers = appViewModel::setShowWordNumbers,
                                 onAdjustFontSize = appViewModel::adjustFontSize,
                                 onSelectDuration = appViewModel::setDefaultDurationSeconds,
                                 onSelectEngineMode = appViewModel::setEngineMode,
                                 onTogglePreferOffline = appViewModel::setPreferOfflineSpeech,
                                 onToggleLiveColoring = appViewModel::setLiveColoringEnabled,
+                                onSelectBalloonCategory = balloonViewModel::selectCategory,
+                                onSelectBalloonSpeed = balloonViewModel::selectSpeed,
+                                onSelectBalloonDuration = balloonViewModel::selectDuration,
+                                onSelectBalloonDifficulty = balloonViewModel::selectDifficulty,
+                                onSelectBalloonLevel = balloonViewModel::selectLevel,
+                                onSelectBalloonFontStyle = balloonViewModel::selectBalloonFontStyle,
+                                onAdjustBalloonFontSize = balloonViewModel::adjustBalloonFontSize,
+                                onToggleBalloonOffline = balloonViewModel::setPreferOfflineSpeech,
                             )
                         }
 
