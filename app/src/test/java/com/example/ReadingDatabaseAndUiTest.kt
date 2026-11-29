@@ -84,6 +84,15 @@ class ReadingDatabaseAndUiTest {
     }
 
     @Test
+    fun ensure_default_student_preserves_the_currently_selected_profile() = runBlocking {
+        repository.createAndSelectStudent("الطَّالِبُ الْأَوَّلُ", "🦁", 9)
+        val selectedId = repository.createAndSelectStudent("الطَّالِبُ الثَّانِي", "🦋", 10)
+
+        assertEquals(selectedId, repository.ensureDefaultStudent())
+        assertEquals(selectedId, repository.activeStudentId.first())
+    }
+
+    @Test
     fun `first launch profile can be named without resetting saved progress`() = runBlocking {
         val studentId = repository.createAndSelectStudent("بَطَلُ الْقِرَاءَةِ", "🦁", 9)
         val story = StoryLibraryRepository.getById(1)!!
@@ -296,9 +305,12 @@ class ReadingDatabaseAndUiTest {
         assertEquals(2, target.missCount)
         assertTrue(!target.mastered)
 
-        repository.recordWordTrainingAttempt(studentId, target.normalizedWord, true)
-        repository.recordWordTrainingAttempt(studentId, target.normalizedWord, true)
-        val mastered = repository.recordWordTrainingAttempt(studentId, target.normalizedWord, true)
+        val mastered = repository.recordWordTrainingAttempt(
+            studentId,
+            target.normalizedWord,
+            wasCorrect = true,
+            attemptCount = 3,
+        )
         assertTrue(mastered?.mastered == true)
         queue = repository.observeWordPracticeItems(studentId).first()
         assertTrue(queue.first { it.normalizedWord == target.normalizedWord }.mastered)

@@ -13,6 +13,7 @@ import com.example.domain.model.StoryLength
 import com.example.domain.arabic.ArabicTextAnalyzer
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.firstOrNull
 import kotlin.math.max
 
 data class StoryBestProgress(
@@ -129,7 +130,7 @@ class ReadingProgressRepository(
         val now = System.currentTimeMillis()
         if (existing == null) return balloonWordDao.insert(BalloonWordEntity(vocalizedWord = clean, normalizedWord = normalized, category = category, difficulty = difficulty, enabled = enabled, createdAt = now, updatedAt = now))
         balloonWordDao.update(existing.copy(vocalizedWord = clean, normalizedWord = normalized, category = category, difficulty = difficulty, enabled = enabled, updatedAt = now))
-        return existingId
+        return existing.id
     }
 
     suspend fun deleteBalloonWord(id: Long) {
@@ -206,6 +207,10 @@ class ReadingProgressRepository(
         badgeDao.observeBadgesForStudent(studentId).map { list -> list.map { it.badgeId }.toSet() }
 
     suspend fun ensureDefaultStudent(): Long {
+        val selectedStudentId = prefs.activeStudentId.firstOrNull()
+        if (selectedStudentId != null && studentDao.getStudentById(selectedStudentId) != null) {
+            return selectedStudentId
+        }
         val existing = studentDao.getFirstStudent()
         if (existing != null) {
             prefs.setActiveStudentId(existing.id)
@@ -470,9 +475,11 @@ class ReadingProgressRepository(
         studentId: Long,
         normalizedWord: String,
         wasCorrect: Boolean,
+        attemptCount: Int = 1,
     ): WordPracticeEntity? = database.withTransaction {
+        require(attemptCount > 0) { "At least one training attempt is required." }
         val item = wordPracticeDao.find(studentId, normalizedWord) ?: return@withTransaction null
-        val nextStreak = if (wasCorrect) item.consecutiveCorrect + 1 else 0
+        val nextStreak = if (wasCorrect) item.consecutiveCorrect + attemptCount else 0
         val updated = item.copy(
             consecutiveCorrect = nextStreak,
             mastered = item.mastered || nextStreak >= 3,

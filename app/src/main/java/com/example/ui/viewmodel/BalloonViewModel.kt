@@ -518,12 +518,19 @@ class BalloonViewModel(application: Application) : AndroidViewModel(application)
         }
         trainingProcessedFinalWordsCount = finalTokens.size
         if (newTokens.isEmpty()) return
-        val wasCorrect = newTokens.any { token ->
+        val correctOccurrences = newTokens.count { token ->
             ArabicTextAnalyzer.normalizeWord(token) == target.normalizedWord
         }
+        val wasCorrect = correctOccurrences > 0
+        val attemptsToRecord = correctOccurrences.coerceAtLeast(1)
         viewModelScope.launch {
             val studentId = trainingStudentId ?: repository.activeStudentId.firstOrNull() ?: repository.ensureDefaultStudent()
-            val updated = repository.recordWordTrainingAttempt(studentId, target.normalizedWord, wasCorrect)
+            val updated = repository.recordWordTrainingAttempt(
+                studentId,
+                target.normalizedWord,
+                wasCorrect,
+                attemptCount = attemptsToRecord,
+            )
             val streak = updated?.consecutiveCorrect ?: 0
             val mastered = updated?.mastered == true
             _uiState.update {

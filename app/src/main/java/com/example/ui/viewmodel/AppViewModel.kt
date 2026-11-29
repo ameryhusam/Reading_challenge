@@ -178,8 +178,6 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             val id = repository.addCustomStory(title, emoji, vocalizedText, difficulty, focus, moral)
             _filterState.value = LibraryFilterState(selectedDifficulty = difficulty)
-            val studentId = repository.activeStudentId.firstOrNull() ?: repository.ensureDefaultStudent()
-            repository.setStudentReadingLevel(studentId, difficulty)
             onSaved(id)
         }
     }
