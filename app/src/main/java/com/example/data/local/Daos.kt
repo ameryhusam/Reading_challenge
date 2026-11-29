@@ -142,6 +142,9 @@ interface BalloonWordDao {
     @Query("SELECT * FROM balloon_word_bank WHERE normalizedWord = :normalized LIMIT 1")
     suspend fun findByNormalized(normalized: String): BalloonWordEntity?
 
+    @Query("SELECT * FROM balloon_word_bank WHERE id = :id LIMIT 1")
+    suspend fun getById(id: Long): BalloonWordEntity?
+
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insert(item: BalloonWordEntity): Long
 
