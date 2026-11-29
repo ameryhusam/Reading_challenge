@@ -98,6 +98,7 @@ class BalloonViewModel(application: Application) : AndroidViewModel(application)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     private var trainingLastTranscript = ""
+    private var trainingProcessedFinalWordsCount = 0
 
     private var gameLoopJob: Job? = null
     private var nextBalloonId = 1L
@@ -464,6 +465,7 @@ class BalloonViewModel(application: Application) : AndroidViewModel(application)
     fun startWordTraining(word: WordPracticeEntity) {
         if (_uiState.value.isPlaying) return
         trainingLastTranscript = ""
+        trainingProcessedFinalWordsCount = 0
         _uiState.update {
             it.copy(
                 trainingWord = word,
@@ -481,7 +483,15 @@ class BalloonViewModel(application: Application) : AndroidViewModel(application)
         if (raw.isBlank() || raw == trainingLastTranscript) return
         trainingLastTranscript = raw
         val target = _uiState.value.trainingWord ?: return
-        val wasCorrect = raw.split(Regex("\\s+")).any { token ->
+        val finalTokens = raw.split(Regex("\\s+")).filter { it.isNotBlank() }
+        val newTokens = if (finalTokens.size >= trainingProcessedFinalWordsCount) {
+            finalTokens.drop(trainingProcessedFinalWordsCount)
+        } else {
+            finalTokens
+        }
+        trainingProcessedFinalWordsCount = finalTokens.size
+        if (newTokens.isEmpty()) return
+        val wasCorrect = newTokens.any { token ->
             ArabicTextAnalyzer.normalizeWord(token) == target.normalizedWord
         }
         viewModelScope.launch {
