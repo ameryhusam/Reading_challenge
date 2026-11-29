@@ -361,7 +361,7 @@ class ReadingDatabaseAndUiTest {
     }
 
     @Test
-    fun `room migrations 1 to 2 to 6 upgrade schema cleanly`() {
+    fun `manual migration chain 1 to 7 normalizes arabic words and schema`() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val dbName = "migration_test_${System.currentTimeMillis()}.db"
         val factory = androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory()
@@ -512,6 +512,35 @@ class ReadingDatabaseAndUiTest {
                                 )
                                 """.trimIndent(),
                             )
+                            db.execSQL("CREATE INDEX index_reading_sessions_studentId ON reading_sessions(studentId)")
+                            db.execSQL("CREATE INDEX index_reading_sessions_storyId ON reading_sessions(storyId)")
+                            db.execSQL(
+                                """
+                                CREATE TABLE word_error_logs (
+                                    id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                                    sessionId INTEGER NOT NULL,
+                                    studentId INTEGER NOT NULL,
+                                    storyId INTEGER NOT NULL,
+                                    wordIndex INTEGER NOT NULL,
+                                    vocalizedWord TEXT NOT NULL,
+                                    errorCategory TEXT NOT NULL,
+                                    timestamp INTEGER NOT NULL
+                                )
+                                """.trimIndent(),
+                            )
+                            db.execSQL("CREATE INDEX index_word_error_logs_studentId ON word_error_logs(studentId)")
+                            db.execSQL("CREATE INDEX index_word_error_logs_sessionId ON word_error_logs(sessionId)")
+                            db.execSQL(
+                                """
+                                CREATE TABLE unlocked_badges (
+                                    id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                                    studentId INTEGER NOT NULL,
+                                    badgeId TEXT NOT NULL,
+                                    unlockedAt INTEGER NOT NULL
+                                )
+                                """.trimIndent(),
+                            )
+                            db.execSQL("CREATE UNIQUE INDEX index_unlocked_badges_studentId_badgeId ON unlocked_badges(studentId, badgeId)")
                         }
 
                         override fun onUpgrade(
