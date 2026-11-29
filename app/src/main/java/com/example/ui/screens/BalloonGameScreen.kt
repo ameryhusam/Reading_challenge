@@ -688,8 +688,8 @@ private fun ActiveBalloonArena(
             val density = LocalDensity.current
             val arenaWidthPx = with(density) { maxWidth.toPx() }
             val arenaHeightPx = with(density) { maxHeight.toPx() }
-            val balloonWidthDp = 128.dp
-            val balloonHeightDp = 148.dp
+            val balloonWidthDp = 150.dp
+            val balloonHeightDp = 164.dp
             val balloonWidthPx = with(density) { balloonWidthDp.toPx() }
 
             uiState.activeBalloons.forEach { balloon ->
@@ -904,36 +904,46 @@ private fun RisingBalloonNode(
             drawPath(path = knotPath, color = mainColor)
         }
 
-        // Centered vocalized word inside balloon oval
+        // High-contrast word panel: never place white lettering directly on
+        // a bright balloon gradient where tashkeel marks become difficult to see.
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(104.dp)
-                .padding(horizontal = 10.dp),
+                .height(116.dp)
+                .padding(horizontal = 7.dp),
             contentAlignment = Alignment.Center,
         ) {
             if (balloon.isPopped) {
                 Text(
                     text = "💥 ⭐",
-                    fontSize = 26.sp,
+                    fontSize = 28.sp,
                     textAlign = TextAlign.Center,
                 )
             } else {
                 val wordLen = balloon.word.normalizedWord.length
                 val textSize = when {
-                    wordLen >= 8 -> 17.sp
-                    wordLen >= 6 -> 19.sp
-                    else -> 21.sp
+                    wordLen >= 9 -> 21.sp
+                    wordLen >= 7 -> 23.sp
+                    wordLen >= 5 -> 25.sp
+                    else -> 28.sp
                 }
-                Text(
-                    text = balloon.word.vocalizedWord,
-                    fontFamily = AmiriFontFamily,
-                    fontSize = textSize,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.White,
-                    textAlign = TextAlign.Center,
-                    maxLines = 1,
-                )
+                Surface(
+                    color = Color(0xFFF8FAFC).copy(alpha = 0.97f),
+                    contentColor = Color(0xFF102A43),
+                    shape = RoundedCornerShape(16.dp),
+                    border = BorderStroke(1.dp, Color(0xFF102A43).copy(alpha = 0.16f)),
+                ) {
+                    Text(
+                        text = balloon.word.vocalizedWord,
+                        fontFamily = AmiriFontFamily,
+                        fontSize = textSize,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = Color(0xFF102A43),
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                    )
+                }
             }
         }
     }
