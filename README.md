@@ -45,7 +45,7 @@ Android speech recognition commonly returns Arabic text without short-vowel mark
 - A word requires three consecutive correct spoken readings before it is marked mastered and the learner can advance. Speech recognition must be available and microphone permission granted for this voice-based practice.
 - The first-launch profile prompt asks for the young reader's name. It updates the existing placeholder profile rather than replacing it, preserving the profile's existing progress and history.
 - Tashkeel assessment has two modes: **High accuracy** (default) distinguishes harakah, shaddah, and tanween notes when the transcript contains vocalization or when manually reviewed; **Base-word only** ignores short-vowel differences when the base word is read correctly. Automatic speech recognition often omits short vowels, so it cannot independently verify them in an unvocalized transcript.
-- The app navigation separates the Story Library, Competition, Balloon Game, Word Training, Achievements, and Settings. The Library is the management workspace for user-added stories: create, edit, preview, and delete; Competition remains the separate reading challenge.
+- The app navigation separates the Story Library, Competition, Balloon Game, Word Training, Achievements, and Settings. The Library is the management workspace for user-added stories: create, edit, and delete; Competition remains the separate reading challenge.
 
 ## إدارة المكتبة وقاموس البالونات
 
