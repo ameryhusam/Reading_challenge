@@ -937,7 +937,7 @@ private fun BalloonSummaryView(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            summary.missedWords.forEach { word ->
+                            summary.missedWords.distinct().forEach { word ->
                                 Surface(
                                     shape = RoundedCornerShape(14.dp),
                                     color = SoftRedBg,
