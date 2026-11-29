@@ -114,6 +114,7 @@ class BalloonViewModel(application: Application) : AndroidViewModel(application)
         viewModelScope.launch { preferences.balloonLevel.collect { raw -> _uiState.update { it.copy(selectedLevel = runCatching { StoryDifficulty.valueOf(raw) }.getOrDefault(StoryDifficulty.BEGINNER)) } } }
         viewModelScope.launch { preferences.balloonFontStyle.collect { raw -> _uiState.update { it.copy(balloonFontStyle = runCatching { BalloonFontStyle.valueOf(raw) }.getOrDefault(BalloonFontStyle.AMIRI)) } } }
         viewModelScope.launch { preferences.balloonFontSize.collect { raw -> _uiState.update { it.copy(balloonFontSizeSp = raw.coerceIn(22, 36)) } } }
+        viewModelScope.launch { preferences.preferOfflineSpeech.collect { value -> _uiState.update { it.copy(preferOfflineSpeech = value) } } }
         speechHelper.onTranscriptUpdated = { full, interim ->
             if (_uiState.value.trainingWord != null) {
                 processTrainingTranscript(full)
