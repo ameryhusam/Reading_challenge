@@ -25,6 +25,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
@@ -92,7 +93,20 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), true)
 
     val fontSizeSp: StateFlow<Int> = repository.fontSizeSp
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 24)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 26)
+
+    val defaultDurationSeconds: StateFlow<Int> = repository.defaultDurationSeconds
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 60)
+
+    val engineMode: StateFlow<ListeningEngineMode> = repository.engineMode
+        .map { raw -> runCatching { ListeningEngineMode.valueOf(raw) }.getOrDefault(ListeningEngineMode.AUTO_SPEECH) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), ListeningEngineMode.AUTO_SPEECH)
+
+    val preferOfflineSpeech: StateFlow<Boolean> = repository.preferOfflineSpeech
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), true)
+
+    val liveColoringEnabled: StateFlow<Boolean> = repository.liveColoringEnabled
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), true)
 
     val allStories: StateFlow<List<Story>> = repository.observeAllStories()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), StoryLibraryRepository.allStories)
@@ -192,5 +206,21 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             repository.setFontSizeSp(fontSizeSp.value + delta)
         }
+    }
+
+    fun setDefaultDurationSeconds(seconds: Int) {
+        viewModelScope.launch { repository.setDefaultDurationSeconds(seconds) }
+    }
+
+    fun setEngineMode(mode: ListeningEngineMode) {
+        viewModelScope.launch { repository.setEngineMode(mode.name) }
+    }
+
+    fun setPreferOfflineSpeech(enabled: Boolean) {
+        viewModelScope.launch { repository.setPreferOfflineSpeech(enabled) }
+    }
+
+    fun setLiveColoringEnabled(enabled: Boolean) {
+        viewModelScope.launch { repository.setLiveColoringEnabled(enabled) }
     }
 }
