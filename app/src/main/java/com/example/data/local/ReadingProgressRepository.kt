@@ -383,9 +383,11 @@ class ReadingProgressRepository(
             )
 
             // Every missed balloon becomes a persistent, student-specific practice priority.
-            summary.missedWords.distinct().forEach { rawWord ->
-                val normalized = ArabicTextAnalyzer.normalizeWord(rawWord)
-                if (normalized.isNotBlank()) {
+            summary.missedWords
+                .groupBy { ArabicTextAnalyzer.normalizeWord(it) }
+                .filterKeys { it.isNotBlank() }
+                .forEach { (normalized, occurrences) ->
+                    val rawWord = occurrences.last()
                     val existing = wordPracticeDao.find(studentId, normalized)
                     if (existing == null) {
                         wordPracticeDao.insert(
@@ -393,13 +395,14 @@ class ReadingProgressRepository(
                                 studentId = studentId,
                                 normalizedWord = normalized,
                                 vocalizedWord = rawWord,
+                                missCount = occurrences.size,
                             ),
                         )
                     } else {
                         wordPracticeDao.update(
                             existing.copy(
                                 vocalizedWord = rawWord,
-                                missCount = existing.missCount + 1,
+                                missCount = existing.missCount + occurrences.size,
                                 consecutiveCorrect = 0,
                                 mastered = false,
                                 lastMissedAt = System.currentTimeMillis(),
@@ -407,7 +410,6 @@ class ReadingProgressRepository(
                         )
                     }
                 }
-            }
 
             studentDao.updateStudent(
                 student.copy(
