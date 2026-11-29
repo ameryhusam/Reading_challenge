@@ -218,7 +218,7 @@ class ReadingProgressRepository(
             )
 
             val errorEntities = result.wordEvaluations
-                .filter { !it.isCorrect && it.errorCategory != null }
+                .filter { it.errorCategory != null }
                 .map { eval ->
                     WordErrorLogEntity(
                         sessionId = sessionId,
