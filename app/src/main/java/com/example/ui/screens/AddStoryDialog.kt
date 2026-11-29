@@ -23,9 +23,11 @@ import androidx.compose.ui.unit.dp
 import com.example.domain.arabic.ArabicTextAnalyzer
 import com.example.domain.model.StoryDifficulty
 import com.example.domain.model.StoryFocus
+import com.example.domain.model.Story
 
 @Composable
 fun AddStoryDialog(
+    initialStory: Story? = null,
     onDismiss: () -> Unit,
     onSave: (
         title: String,
@@ -36,18 +38,18 @@ fun AddStoryDialog(
         moral: String,
     ) -> Unit,
 ) {
-    var title by remember { mutableStateOf("") }
-    var emoji by remember { mutableStateOf("📖") }
-    var vocalizedText by remember { mutableStateOf("") }
-    var moral by remember { mutableStateOf("") }
-    var difficulty by remember { mutableStateOf(StoryDifficulty.BEGINNER) }
-    var focus by remember { mutableStateOf(StoryFocus.GENERAL_FLUENCY) }
+    var title by remember(initialStory?.id) { mutableStateOf(initialStory?.title.orEmpty()) }
+    var emoji by remember(initialStory?.id) { mutableStateOf(initialStory?.emoji ?: "📖") }
+    var vocalizedText by remember(initialStory?.id) { mutableStateOf(initialStory?.vocalizedText.orEmpty()) }
+    var moral by remember(initialStory?.id) { mutableStateOf(initialStory?.moral.orEmpty()) }
+    var difficulty by remember(initialStory?.id) { mutableStateOf(initialStory?.difficulty ?: StoryDifficulty.BEGINNER) }
+    var focus by remember(initialStory?.id) { mutableStateOf(initialStory?.focus ?: StoryFocus.GENERAL_FLUENCY) }
     val hasDiacritics = ArabicTextAnalyzer.containsAnyDiacritics(vocalizedText)
     val canSave = title.isNotBlank() && vocalizedText.isNotBlank() && hasDiacritics
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("إِضَافَةُ قِصَّةٍ جَدِيدَةٍ") },
+        title = { Text(if (initialStory == null) "إِضَافَةُ قِصَّةٍ جَدِيدَةٍ" else "تَحْدِيثُ الْقِصَّةِ") },
         text = {
             Column(
                 modifier = Modifier.heightIn(max = 560.dp).verticalScroll(rememberScrollState()),
@@ -116,7 +118,7 @@ fun AddStoryDialog(
                 onClick = { onSave(title.trim(), emoji.ifBlank { "📖" }, vocalizedText.trim(), difficulty, focus, moral.trim()) },
                 enabled = canSave,
                 modifier = Modifier.testTag("save_new_story"),
-            ) { Text("حِفْظُ الْقِصَّةِ") }
+            ) { Text(if (initialStory == null) "حِفْظُ الْقِصَّةِ" else "حِفْظُ التَّعْدِيلَاتِ") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("إِلْغَاء") } },
     )
