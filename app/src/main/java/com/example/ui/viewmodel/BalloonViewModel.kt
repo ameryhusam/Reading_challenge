@@ -14,6 +14,9 @@ import com.example.domain.model.ActiveBalloon
 import com.example.domain.model.BalloonCategory
 import com.example.domain.model.BalloonColorStyle
 import com.example.domain.model.BalloonDuration
+import com.example.domain.model.BalloonDifficulty
+import com.example.domain.model.BalloonFontStyle
+import com.example.domain.model.StoryDifficulty
 import com.example.domain.model.BalloonRoundSummary
 import com.example.domain.model.BalloonSpeed
 import com.example.domain.model.BalloonWordEntry
@@ -28,6 +31,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -40,6 +44,10 @@ data class BalloonUiState(
     val selectedCategory: BalloonCategory = BalloonCategory.ALL,
     val selectedSpeed: BalloonSpeed = BalloonSpeed.MEDIUM,
     val selectedDuration: BalloonDuration = BalloonDuration.ONE_MINUTE,
+    val selectedDifficulty: BalloonDifficulty = BalloonDifficulty.BALANCED,
+    val selectedLevel: StoryDifficulty = StoryDifficulty.BEGINNER,
+    val balloonFontStyle: BalloonFontStyle = BalloonFontStyle.AMIRI,
+    val balloonFontSizeSp: Int = 26,
     val isPlaying: Boolean = false,
     val remainingSeconds: Int = 60,
     val elapsedSeconds: Int = 0,
@@ -67,9 +75,10 @@ data class BalloonUiState(
 
 class BalloonViewModel(application: Application) : AndroidViewModel(application) {
 
+    private val preferences = LocalPreferencesRepository(application)
     private val repository = ReadingProgressRepository(
         database = AppDatabase.getInstance(application),
-        prefs = LocalPreferencesRepository(application),
+        prefs = preferences,
     )
 
     private val speechHelper = SpeechRecognitionHelper(application)
@@ -98,6 +107,13 @@ class BalloonViewModel(application: Application) : AndroidViewModel(application)
     private val recentWordCooldowns = mutableMapOf<String, Long>()
 
     init {
+        viewModelScope.launch { preferences.balloonCategory.collect { raw -> _uiState.update { it.copy(selectedCategory = runCatching { BalloonCategory.valueOf(raw) }.getOrDefault(BalloonCategory.ALL)) } } }
+        viewModelScope.launch { preferences.balloonSpeed.collect { raw -> _uiState.update { it.copy(selectedSpeed = runCatching { BalloonSpeed.valueOf(raw) }.getOrDefault(BalloonSpeed.MEDIUM)) } } }
+        viewModelScope.launch { preferences.balloonDuration.collect { raw -> _uiState.update { it.copy(selectedDuration = BalloonDuration.entries.firstOrNull { it.seconds == raw } ?: BalloonDuration.ONE_MINUTE, remainingSeconds = raw) } } }
+        viewModelScope.launch { preferences.balloonDifficulty.collect { raw -> _uiState.update { it.copy(selectedDifficulty = runCatching { BalloonDifficulty.valueOf(raw) }.getOrDefault(BalloonDifficulty.BALANCED)) } } }
+        viewModelScope.launch { preferences.balloonLevel.collect { raw -> _uiState.update { it.copy(selectedLevel = runCatching { StoryDifficulty.valueOf(raw) }.getOrDefault(StoryDifficulty.BEGINNER)) } } }
+        viewModelScope.launch { preferences.balloonFontStyle.collect { raw -> _uiState.update { it.copy(balloonFontStyle = runCatching { BalloonFontStyle.valueOf(raw) }.getOrDefault(BalloonFontStyle.AMIRI)) } } }
+        viewModelScope.launch { preferences.balloonFontSize.collect { raw -> _uiState.update { it.copy(balloonFontSizeSp = raw.coerceIn(22, 36)) } } }
         speechHelper.onTranscriptUpdated = { full, interim ->
             if (_uiState.value.trainingWord != null) {
                 processTrainingTranscript(full)
@@ -113,11 +129,13 @@ class BalloonViewModel(application: Application) : AndroidViewModel(application)
     fun selectCategory(category: BalloonCategory) {
         if (_uiState.value.isPlaying) return
         _uiState.update { it.copy(selectedCategory = category, roundSummary = null) }
+        viewModelScope.launch { preferences.setBalloonCategory(category.name) }
     }
 
     fun selectSpeed(speed: BalloonSpeed) {
         if (_uiState.value.isPlaying) return
         _uiState.update { it.copy(selectedSpeed = speed, roundSummary = null) }
+        viewModelScope.launch { preferences.setBalloonSpeed(speed.name) }
     }
 
     fun selectDuration(duration: BalloonDuration) {
@@ -129,11 +147,36 @@ class BalloonViewModel(application: Application) : AndroidViewModel(application)
                 roundSummary = null,
             )
         }
+        viewModelScope.launch { preferences.setBalloonDuration(duration.seconds) }
+    }
+
+    fun selectDifficulty(difficulty: BalloonDifficulty) {
+        if (_uiState.value.isPlaying) return
+        _uiState.update { it.copy(selectedDifficulty = difficulty, roundSummary = null) }
+        viewModelScope.launch { preferences.setBalloonDifficulty(difficulty.name) }
+    }
+
+    fun selectLevel(level: StoryDifficulty) {
+        if (_uiState.value.isPlaying) return
+        _uiState.update { it.copy(selectedLevel = level, roundSummary = null) }
+        viewModelScope.launch { preferences.setBalloonLevel(level.name) }
+    }
+
+    fun selectBalloonFontStyle(style: BalloonFontStyle) {
+        _uiState.update { it.copy(balloonFontStyle = style) }
+        viewModelScope.launch { preferences.setBalloonFontStyle(style.name) }
+    }
+
+    fun adjustBalloonFontSize(delta: Int) {
+        val size = (_uiState.value.balloonFontSizeSp + delta).coerceIn(22, 36)
+        _uiState.update { it.copy(balloonFontSizeSp = size) }
+        viewModelScope.launch { preferences.setBalloonFontSize(size) }
     }
 
     fun setPreferOfflineSpeech(preferOffline: Boolean) {
         if (_uiState.value.isPlaying) return
         _uiState.update { it.copy(preferOfflineSpeech = preferOffline) }
+        viewModelScope.launch { preferences.setPreferOfflineSpeech(preferOffline) }
     }
 
     fun startGame(enableSpeech: Boolean = true) {
@@ -151,6 +194,7 @@ class BalloonViewModel(application: Application) : AndroidViewModel(application)
         val firstBalloon = createNewBalloon(
             category = current.selectedCategory,
             speed = current.selectedSpeed,
+            level = current.selectedLevel,
             existing = emptyList(),
             initialY = 0.86f,
             nowMillis = now,
@@ -158,6 +202,7 @@ class BalloonViewModel(application: Application) : AndroidViewModel(application)
         val secondBalloon = createNewBalloon(
             category = current.selectedCategory,
             speed = current.selectedSpeed,
+            level = current.selectedLevel,
             existing = listOf(firstBalloon),
             initialY = 1.03f,
             nowMillis = now,
@@ -240,13 +285,16 @@ class BalloonViewModel(application: Application) : AndroidViewModel(application)
                 }
 
                 val activeUnpoppedCount = updatedList.count { !it.isPopped }
+                val maxConcurrent = (speed.maxConcurrent + state.selectedDifficulty.additionalBalloons).coerceAtLeast(2)
+                val spawnInterval = (speed.spawnIntervalMillis - state.selectedDifficulty.spawnIntervalAdjustmentMillis).coerceAtLeast(650L)
                 val shouldSpawn = (activeUnpoppedCount == 0) ||
-                    (sinceLastSpawnMillis >= speed.spawnIntervalMillis && activeUnpoppedCount < speed.maxConcurrent)
+                    (sinceLastSpawnMillis >= spawnInterval && activeUnpoppedCount < maxConcurrent)
 
                 if (shouldSpawn) {
                     val spawned = createNewBalloon(
                         category = state.selectedCategory,
                         speed = speed,
+                        level = state.selectedLevel,
                         existing = updatedList,
                         initialY = 1.04f,
                         nowMillis = now,
@@ -475,11 +523,12 @@ class BalloonViewModel(application: Application) : AndroidViewModel(application)
     private fun createNewBalloon(
         category: BalloonCategory,
         speed: BalloonSpeed,
+        level: StoryDifficulty,
         existing: List<ActiveBalloon>,
         initialY: Float,
         nowMillis: Long,
     ): ActiveBalloon {
-        val bank = WordBalloonBank.wordsForCategory(category)
+        val bank = WordBalloonBank.wordsForCategory(category, level)
         val activeNormalized = existing.map { it.word.normalizedWord }.toSet()
         val available = bank.filter { entry ->
             val cooldownAt = recentWordCooldowns[entry.normalizedWord] ?: 0L
