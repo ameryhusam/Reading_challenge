@@ -4,6 +4,8 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.audio.ArabicTtsHelper
+import com.example.audio.BalloonSpeechController
+import com.example.audio.BalloonTextToSpeechController
 import com.example.audio.SpeechRecognitionHelper
 import com.example.data.local.AppDatabase
 import com.example.data.local.LocalPreferencesRepository
@@ -74,16 +76,16 @@ data class BalloonUiState(
     val isTrainingListening: Boolean = false,
 )
 
-class BalloonViewModel(application: Application) : AndroidViewModel(application) {
-
-    private val preferences = LocalPreferencesRepository(application)
-    private val repository = ReadingProgressRepository(
+class BalloonViewModel(
+    application: Application,
+    private val preferences: LocalPreferencesRepository = LocalPreferencesRepository(application),
+    private val repository: ReadingProgressRepository = ReadingProgressRepository(
         database = AppDatabase.getInstance(application),
         prefs = preferences,
-    )
-
-    private val speechHelper = SpeechRecognitionHelper(application)
-    private val ttsHelper = ArabicTtsHelper(application)
+    ),
+    private val speechHelper: BalloonSpeechController = SpeechRecognitionHelper(application),
+    private val ttsHelper: BalloonTextToSpeechController = ArabicTtsHelper(application),
+) : AndroidViewModel(application) {
 
     private val _uiState = MutableStateFlow(
         BalloonUiState(
