@@ -15,9 +15,9 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         UnlockedBadgeEntity::class,
         BalloonSessionEntity::class,
         CustomStoryEntity::class,
-        WordPracticeEntity::class,
+        WordPracticeEntity::class,\n        BalloonWordEntity::class,
     ],
-    version = 5,
+    version = 6,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -27,7 +27,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun badgeDao(): BadgeDao
     abstract fun balloonSessionDao(): BalloonSessionDao
     abstract fun customStoryDao(): CustomStoryDao
-    abstract fun wordPracticeDao(): WordPracticeDao
+    abstract fun wordPracticeDao(): WordPracticeDao\n    abstract fun balloonWordDao(): BalloonWordDao
 
     companion object {
         val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -114,7 +114,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "tahaddi_alqiraah_db",
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
                     .build()
                     .also { INSTANCE = it }
             }
