@@ -99,6 +99,7 @@ class BalloonViewModel(application: Application) : AndroidViewModel(application)
 
     private var trainingLastTranscript = ""
     private var trainingProcessedFinalWordsCount = 0
+    private var trainingStudentId: Long? = null
 
     private var gameLoopJob: Job? = null
     private var nextBalloonId = 1L
@@ -116,6 +117,12 @@ class BalloonViewModel(application: Application) : AndroidViewModel(application)
         viewModelScope.launch { preferences.balloonFontStyle.collect { raw -> _uiState.update { it.copy(balloonFontStyle = runCatching { BalloonFontStyle.valueOf(raw) }.getOrDefault(BalloonFontStyle.AMIRI)) } } }
         viewModelScope.launch { preferences.balloonFontSize.collect { raw -> _uiState.update { it.copy(balloonFontSizeSp = raw.coerceIn(22, 36)) } } }
         viewModelScope.launch { preferences.preferOfflineSpeech.collect { value -> _uiState.update { it.copy(preferOfflineSpeech = value) } } }
+        viewModelScope.launch {
+            repository.activeStudentId.collect { activeId ->
+                val trainingOwner = trainingStudentId
+                if (trainingOwner != null && activeId != trainingOwner) stopWordTraining()
+            }
+        }
         speechHelper.onTranscriptUpdated = { full, interim ->
             if (_uiState.value.trainingWord != null) {
                 processTrainingTranscript(full)
@@ -466,6 +473,7 @@ class BalloonViewModel(application: Application) : AndroidViewModel(application)
         if (_uiState.value.isPlaying) return
         trainingLastTranscript = ""
         trainingProcessedFinalWordsCount = 0
+        trainingStudentId = word.studentId
         _uiState.update {
             it.copy(
                 trainingWord = word,
@@ -495,7 +503,7 @@ class BalloonViewModel(application: Application) : AndroidViewModel(application)
             ArabicTextAnalyzer.normalizeWord(token) == target.normalizedWord
         }
         viewModelScope.launch {
-            val studentId = repository.activeStudentId.firstOrNull() ?: repository.ensureDefaultStudent()
+            val studentId = trainingStudentId ?: repository.activeStudentId.firstOrNull() ?: repository.ensureDefaultStudent()
             val updated = repository.recordWordTrainingAttempt(studentId, target.normalizedWord, wasCorrect)
             val streak = updated?.consecutiveCorrect ?: 0
             val mastered = updated?.mastered == true
@@ -517,6 +525,7 @@ class BalloonViewModel(application: Application) : AndroidViewModel(application)
 
     fun stopWordTraining() {
         speechHelper.stopListening()
+        trainingStudentId = null
         _uiState.update {
             it.copy(trainingWord = null, trainingStreak = 0, trainingMastered = false, trainingFeedback = null, isTrainingListening = false)
         }
