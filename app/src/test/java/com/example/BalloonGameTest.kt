@@ -11,6 +11,8 @@ import com.example.domain.model.ActiveBalloon
 import com.example.domain.model.BalloonCategory
 import com.example.domain.model.BalloonColorStyle
 import com.example.domain.model.BalloonDuration
+import com.example.domain.model.BalloonDifficulty
+import com.example.domain.model.StoryDifficulty
 import com.example.domain.model.BalloonRoundSummary
 import com.example.domain.model.BalloonSpeed
 import com.example.domain.model.BalloonWordEntry
@@ -60,6 +62,15 @@ class BalloonGameTest {
         val dualWords = WordBalloonBank.wordsForCategory(BalloonCategory.DUAL_FORM)
         assertTrue(dualWords.isNotEmpty())
         assertTrue(dualWords.all { it.isDualForm })
+    }
+
+    @Test
+    fun `balloon vocabulary excludes rocket word and beginner level limits long words`() {
+        assertTrue(WordBalloonBank.allWords.none { it.vocalizedWord == "صَارُوخٌ" })
+        val beginner = WordBalloonBank.wordsForCategory(BalloonCategory.ALL, StoryDifficulty.BEGINNER)
+        assertTrue(beginner.isNotEmpty())
+        assertTrue(beginner.all { it.normalizedWord.length <= 6 })
+        assertEquals(1, BalloonDifficulty.entries.count { it == BalloonDifficulty.BALANCED })
     }
 
     @Test
