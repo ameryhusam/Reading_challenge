@@ -128,8 +128,17 @@ class ReadingProgressRepository(
         existingId
     }
 
-    suspend fun deleteBalloonWord(id: Long) = balloonWordDao.delete(id)
-    suspend fun setBalloonWordEnabled(id: Long, enabled: Boolean) = balloonWordDao.setEnabled(id, enabled)
+    suspend fun deleteBalloonWord(id: Long) {
+        val existing = balloonWordDao.getById(id) ?: return
+        require(!existing.enabled || balloonWordDao.countEnabled() > 1) { "Keep at least one active word in the game." }
+        balloonWordDao.delete(id)
+    }
+
+    suspend fun setBalloonWordEnabled(id: Long, enabled: Boolean) {
+        val existing = balloonWordDao.getById(id) ?: return
+        require(enabled || !existing.enabled || balloonWordDao.countEnabled() > 1) { "Keep at least one active word in the game." }
+        balloonWordDao.setEnabled(id, enabled)
+    }
 
     suspend fun setStudentReadingLevel(studentId: Long, difficulty: StoryDifficulty) {
         val student = studentDao.getStudentById(studentId)
