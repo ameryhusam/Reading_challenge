@@ -149,7 +149,7 @@ fun ReaderSettingsScreen(
             }
             Spacer(Modifier.height(8.dp))
             SettingSwitchRow(
-                title = "تفضيل التعرف الصوتي دون إنترنت",
+                title = "تفضيل التعرف الصوتي دون إنترنت (القراءة واللعبة)",
                 checked = preferOfflineSpeech,
                 onCheckedChange = onTogglePreferOffline,
                 tag = "setting_offline_speech",
@@ -248,12 +248,6 @@ fun ReaderSettingsScreen(
                 }
             }
 
-            SettingSwitchRow(
-                title = "استخدام التعرف الصوتي دون إنترنت في اللعبة",
-                checked = balloonUiState.preferOfflineSpeech,
-                onCheckedChange = onToggleBalloonOffline,
-                tag = "balloon_setting_offline",
-            )
         }
     }
 }
