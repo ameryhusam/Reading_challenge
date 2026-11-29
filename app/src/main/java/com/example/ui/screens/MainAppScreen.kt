@@ -56,7 +56,6 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
-import com.example.data.stories.StoryLibraryRepository
 import com.example.ui.theme.AmberContainer
 import com.example.ui.theme.BrightBlue
 import com.example.ui.theme.OnAmberContainer
@@ -64,6 +63,7 @@ import com.example.ui.viewmodel.AppViewModel
 import com.example.ui.viewmodel.BalloonViewModel
 import com.example.ui.viewmodel.CompetitionViewModel
 
+const val ROUTE_LEVEL_SELECTION = "reading-level"
 const val ROUTE_LIBRARY = "library"
 const val ROUTE_COMPETITION = "competition"
 const val ROUTE_BALLOONS = "balloons"
@@ -140,8 +140,12 @@ fun MainAppScreen(
     val unlockedBadgeIds by appViewModel.unlockedBadgeIds.collectAsStateWithLifecycle()
     val showWordNumbers by appViewModel.showWordNumbers.collectAsStateWithLifecycle()
     val fontSizeSp by appViewModel.fontSizeSp.collectAsStateWithLifecycle()
+    val allStories by appViewModel.allStories.collectAsStateWithLifecycle()
+    val selectedReadingLevel = runCatching { com.example.domain.model.StoryDifficulty.valueOf(activeStudent?.readingLevel ?: "BEGINNER") }
+        .getOrDefault(com.example.domain.model.StoryDifficulty.BEGINNER)
 
     var showProfileDialog by remember { mutableStateOf(false) }
+    var showAddStoryDialog by remember { mutableStateOf(false) }
 
     fun openReader(storyId: Int, durationSec: Int?) {
         val durArg = durationSec ?: -1
@@ -285,11 +289,32 @@ fun MainAppScreen(
                 ) {
                     NavHost(
                         navController = navController,
-                        startDestination = ROUTE_LIBRARY,
+                        startDestination = ROUTE_LEVEL_SELECTION,
                         modifier = Modifier
                             .fillMaxSize()
                             .widthIn(max = 860.dp),
                     ) {
+                        composable(ROUTE_LEVEL_SELECTION) {
+                            ReadingLevelSelectionScreen(
+                                selectedLevel = selectedReadingLevel,
+                                storyCounts = allStories.groupingBy { it.difficulty }.eachCount(),
+                                onSelectLevel = { difficulty ->
+                                    appViewModel.selectReadingLevel(difficulty)
+                                    navController.navigate(ROUTE_LIBRARY) {
+                                        popUpTo(ROUTE_LEVEL_SELECTION) { inclusive = true }
+                                        launchSingleTop = true
+                                    }
+                                },
+                                onBrowseAllStories = {
+                                    appViewModel.clearFilters()
+                                    navController.navigate(ROUTE_LIBRARY) {
+                                        popUpTo(ROUTE_LEVEL_SELECTION) { inclusive = true }
+                                        launchSingleTop = true
+                                    }
+                                },
+                            )
+                        }
+
                         composable(ROUTE_LIBRARY) {
                             LibraryScreen(
                                 stories = filteredStories,
@@ -299,6 +324,10 @@ fun MainAppScreen(
                                 onDifficultySelected = appViewModel::setDifficultyFilter,
                                 onLengthSelected = appViewModel::setLengthFilter,
                                 onOpenStory = { storyId, duration -> openReader(storyId, duration) },
+                                onAddStory = { showAddStoryDialog = true },
+                                onChooseLevel = {
+                                    navController.navigate(ROUTE_LEVEL_SELECTION) { launchSingleTop = true }
+                                },
                                 onOpenCompetitionHub = {
                                     navController.navigate(ROUTE_COMPETITION) {
                                         popUpTo(ROUTE_LIBRARY) { saveState = true }
@@ -384,8 +413,7 @@ fun MainAppScreen(
                                 onSaveAuditedResult = competitionViewModel::saveAuditedResult,
                                 onToggleRecordingPlayback = competitionViewModel::toggleRecordingPlayback,
                                 onNextStory = {
-                                    val total = StoryLibraryRepository.allStories.size
-                                    val nextId = if (compState.story.id < total) compState.story.id + 1 else 1
+                                    val nextId = appViewModel.nextStoryId(compState.story.id)
                                     competitionViewModel.loadStory(nextId, compState.selectedDuration.seconds)
                                 },
                                 onBack = { navController.popBackStack() },
@@ -395,6 +423,17 @@ fun MainAppScreen(
                 }
             }
         }
+    }
+
+    if (showAddStoryDialog) {
+        AddStoryDialog(
+            onDismiss = { showAddStoryDialog = false },
+            onSave = { title, emoji, text, difficulty, focus, moral ->
+                appViewModel.addCustomStory(title, emoji, text, difficulty, focus, moral) {
+                    showAddStoryDialog = false
+                }
+            },
+        )
     }
 
     if (showProfileDialog) {

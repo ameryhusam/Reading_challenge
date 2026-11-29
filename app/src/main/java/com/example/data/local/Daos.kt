@@ -92,3 +92,16 @@ interface BalloonSessionDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertBalloonSession(session: BalloonSessionEntity): Long
 }
+
+
+@Dao
+interface CustomStoryDao {
+    @Query("SELECT * FROM custom_stories ORDER BY createdAt ASC, id ASC")
+    fun observeAllCustomStories(): Flow<List<CustomStoryEntity>>
+
+    @Query("SELECT * FROM custom_stories WHERE id = :storyId")
+    suspend fun getCustomStoryById(storyId: Long): CustomStoryEntity?
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insertCustomStory(story: CustomStoryEntity): Long
+}

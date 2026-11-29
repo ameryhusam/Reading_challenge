@@ -72,6 +72,8 @@ fun LibraryScreen(
     onLengthSelected: (StoryLength?) -> Unit,
     onOpenStory: (storyId: Int, defaultDurationSec: Int?) -> Unit,
     onOpenCompetitionHub: () -> Unit,
+    onAddStory: () -> Unit,
+    onChooseLevel: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     LazyColumn(
@@ -130,7 +132,7 @@ fun LibraryScreen(
                             }
                             Spacer(modifier = Modifier.height(8.dp))
                             Text(
-                                text = "مَكْتَبَةُ الْقِصَصِ الْمُشَكَّلَةِ (٣٢ قِصَّةً)",
+                                text = "مَكْتَبَةُ الْقِصَصِ الْمُشَكَّلَةِ (${stories.size} قِصَّةً)",
                                 style = MaterialTheme.typography.headlineMedium,
                                 color = Color.White,
                             )
@@ -154,6 +156,26 @@ fun LibraryScreen(
                             Text("ادْخُلْ سَاحَةَ الْمُسَابَقَةِ", style = MaterialTheme.typography.labelLarge)
                         }
                     }
+                }
+            }
+        }
+
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Button(
+                    onClick = onChooseLevel,
+                    modifier = Modifier.weight(1f).testTag("choose_reading_level"),
+                ) {
+                    Text("اخْتِيَارُ الْمُسْتَوَى")
+                }
+                Button(
+                    onClick = onAddStory,
+                    modifier = Modifier.weight(1f).testTag("add_story_button"),
+                ) {
+                    Text("إِضَافَةُ قِصَّةٍ")
                 }
             }
         }

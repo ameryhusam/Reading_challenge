@@ -12,7 +12,6 @@ import com.example.audio.SpeechRecognitionHelper
 import com.example.data.local.AppDatabase
 import com.example.data.local.LocalPreferencesRepository
 import com.example.data.local.ReadingProgressRepository
-import com.example.data.stories.StoryLibraryRepository
 import com.example.domain.arabic.ArabicTextAnalyzer
 import com.example.domain.arabic.LocalArabicReadingAnalyzer
 import com.example.domain.arabic.ReadingAnalyzer
@@ -114,26 +113,28 @@ class CompetitionViewModel(application: Application) : AndroidViewModel(applicat
     fun loadStory(storyId: Int, defaultDurationSeconds: Int? = null) {
         stopActiveSessionWithoutEvaluation()
         currentSavedSessionId = null
-        val story = StoryLibraryRepository.getById(storyId) ?: defaultStory
-        val suggestedDuration = when (defaultDurationSeconds) {
-            60 -> CompetitionDuration.ONE_MINUTE
-            120 -> CompetitionDuration.TWO_MINUTES
-            180 -> CompetitionDuration.THREE_MINUTES
-            0 -> CompetitionDuration.FREE_PRACTICE
-            else -> if (story.wordCount >= 70) CompetitionDuration.TWO_MINUTES else CompetitionDuration.ONE_MINUTE
+        viewModelScope.launch {
+            val story = repository.getStoryById(storyId) ?: defaultStory
+            val suggestedDuration = when (defaultDurationSeconds) {
+                60 -> CompetitionDuration.ONE_MINUTE
+                120 -> CompetitionDuration.TWO_MINUTES
+                180 -> CompetitionDuration.THREE_MINUTES
+                0 -> CompetitionDuration.FREE_PRACTICE
+                else -> if (story.wordCount >= 70) CompetitionDuration.TWO_MINUTES else CompetitionDuration.ONE_MINUTE
+            }
+            _uiState.value = CompetitionUiState(
+                story = story,
+                selectedDuration = suggestedDuration,
+                remainingSeconds = suggestedDuration.seconds,
+                engineMode = if (speechHelper.isAvailable()) {
+                    ListeningEngineMode.AUTO_SPEECH
+                } else {
+                    ListeningEngineMode.AUDIO_RECORD_ONLY
+                },
+                isOnDeviceSpeechSupported = speechHelper.isOnDeviceSupported(),
+                isOnline = checkNetworkOnline(getApplication()),
+            )
         }
-        _uiState.value = CompetitionUiState(
-            story = story,
-            selectedDuration = suggestedDuration,
-            remainingSeconds = suggestedDuration.seconds,
-            engineMode = if (speechHelper.isAvailable()) {
-                ListeningEngineMode.AUTO_SPEECH
-            } else {
-                ListeningEngineMode.AUDIO_RECORD_ONLY
-            },
-            isOnDeviceSpeechSupported = speechHelper.isOnDeviceSupported(),
-            isOnline = checkNetworkOnline(getApplication()),
-        )
     }
 
     fun selectDuration(duration: CompetitionDuration) {
@@ -348,7 +349,7 @@ class CompetitionViewModel(application: Application) : AndroidViewModel(applicat
             currentSavedSessionId = if (existingSessionId != null) {
                 repository.updateAuditedAssessmentResult(existingSessionId, studentId, result)
             } else {
-                repository.saveAssessmentResult(studentId, result)
+                repository.saveAssessmentResult(studentId, result, _uiState.value.story.difficulty.levelNumber)
             }
             _uiState.update {
                 it.copy(
@@ -388,7 +389,7 @@ class CompetitionViewModel(application: Application) : AndroidViewModel(applicat
 
             var saved = state.isResultSaved
             if (autoSave) {
-                currentSavedSessionId = repository.saveAssessmentResult(studentId, result)
+                currentSavedSessionId = repository.saveAssessmentResult(studentId, result, state.story.difficulty.levelNumber)
                 saved = true
             }
 

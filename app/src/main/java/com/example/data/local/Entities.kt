@@ -1,5 +1,6 @@
 package com.example.data.local
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -14,6 +15,7 @@ data class StudentProfileEntity(
     val totalStars: Int = 0,
     val bestWpm: Int = 0,
     val createdAt: Long = System.currentTimeMillis(),
+    @ColumnInfo(defaultValue = "'BEGINNER'") val readingLevel: String = "BEGINNER",
 )
 
 @Entity(
@@ -84,4 +86,17 @@ data class BalloonSessionEntity(
     val pointsEarned: Int,
     val sessionDateIso: String = "",
     val timestamp: Long = System.currentTimeMillis(),
+)
+
+
+@Entity(tableName = "custom_stories")
+data class CustomStoryEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val title: String,
+    val emoji: String = "📖",
+    val difficulty: String,
+    val focus: String,
+    val moral: String = "",
+    val vocalizedText: String,
+    val createdAt: Long = System.currentTimeMillis(),
 )
